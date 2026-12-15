@@ -9,7 +9,9 @@ import {
   Value,
   currencies,
   empty,
-  exampleArt,
+  artURL,
+  productPhotos,
+  matchingExamples,
   kinds,
   matchDetails,
   money,
@@ -226,7 +228,8 @@ export function PieceReview(props: Props) {
           controller.signal,
         );
         if (controller.signal.aborted) return;
-        const offers = [...found.online, ...found.catalog];
+        const known = group ? matchingExamples(piece, found.online) : [];
+        const offers = [...found.online, ...known, ...found.catalog];
         const candidates = offers.filter((hit) => safeProposal(piece, hit));
         const preferred = candidates.filter(
           (h) => h.estimate?.currency === piece.currency,
@@ -381,8 +384,7 @@ export function PieceReview(props: Props) {
         const { piece: p, item } = row;
         const own = item ? photoURL(item) : row.crop || "";
         const photoKeys = row.offers
-          .map((h) => h.art || exampleArt(h))
-          .filter(Boolean)
+          .flatMap(productPhotos)
           .sort((a, b) => Number(official(b)) - Number(official(a)));
         function update(change: Partial<Piece>) {
           patch(i, { piece: { ...p, ...change } });
@@ -628,6 +630,19 @@ export function PieceReview(props: Props) {
                 {row.offers.map((hit, j) => (
                   <div key={j} className="piece-hit">
                     <strong>{hit.name}</strong>
+                    <MatchPhotos
+                      hit={hit}
+                      selected={p.catalogArt}
+                      choose={
+                        group
+                          ? (key) =>
+                              patch(i, {
+                                piece: { ...p, catalogArt: key },
+                                skipCrop: false,
+                              })
+                          : undefined
+                      }
+                    />
                     <span>
                       {[
                         hit.franchise,
@@ -655,7 +670,11 @@ export function PieceReview(props: Props) {
                             !samePiece(next, p)
                           )
                             next.estimate = undefined;
-                          if (!samePiece(next, p)) next.catalogArt = undefined;
+                          if (
+                            !samePiece(next, p) &&
+                            !productPhotos(hit).includes(next.catalogArt || "")
+                          )
+                            next.catalogArt = undefined;
                           update(next);
                         }}
                       >
@@ -738,5 +757,55 @@ export function PieceReview(props: Props) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+function MatchPhotos({
+  hit,
+  selected,
+  choose,
+}: {
+  hit: Suggestion;
+  selected?: string;
+  choose?: (key: string) => void;
+}) {
+  const keys = productPhotos(hit);
+  if (!keys.length)
+    return <small>{t("No photo available for this match.")}</small>;
+  return (
+    <div className="match-photos">
+      {keys.map((key, i) =>
+        choose ? (
+          <button
+            key={key}
+            type="button"
+            aria-label={
+              t(official(key) ? "Use official photo" : "Use catalog photo") +
+              " " +
+              (i + 1)
+            }
+            aria-pressed={selected === key}
+            onClick={() => choose(key)}
+          >
+            <img
+              loading="lazy"
+              src={artURL(key)}
+              alt=""
+              onError={(e) => {
+                e.currentTarget.parentElement!.hidden = true;
+              }}
+            />
+          </button>
+        ) : (
+          <img
+            key={key}
+            loading="lazy"
+            src={artURL(key)}
+            alt={hit.name}
+            onError={(e) => (e.currentTarget.hidden = true)}
+          />
+        ),
+      )}
+    </div>
   );
 }

@@ -3,6 +3,7 @@ export * from "../packages/core/books";
 export async function api<T>(
   url: string,
   options: RequestInit = {},
+  readHeaders?: (headers: Headers) => void,
 ): Promise<T> {
   const res = await fetch("/api/" + url, {
     ...options,
@@ -14,5 +15,6 @@ export async function api<T>(
     throw new Error(
       body?.error || "Could not reach Manga Shelf. Check your connection.",
     );
+  readHeaders?.(res.headers);
   return body;
 }

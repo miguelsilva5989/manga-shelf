@@ -44,7 +44,7 @@ test("unboxed statues, shared box codes, photos and separate wishlists", async (
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await field("Search collectibles").fill(tag);
     await card("Monolith").click();
-    await expect(page.locator(".piece-detail img")).toHaveJSProperty(
+    await expect(page.locator(".piece-detail .piece-art img")).toHaveJSProperty(
       "complete",
       true,
     );
@@ -600,4 +600,200 @@ test("group searches can be deferred and ambiguous listings need a choice", asyn
   await expect(
     page.getByRole("button", { name: "Identify with AI" }),
   ).toBeEnabled();
+});
+
+test("saved editions show official alternatives while keeping the personal photo until save", async ({
+  page,
+}) => {
+  const pieces = [
+    {
+      name: "Marin Kitagawa: Swimsuit Ver.",
+      manufacturer: "Good Smile Company",
+      scale: "1:7",
+      heightCm: "24",
+      kind: "Figure",
+    },
+    {
+      name: "Square Enix Masterline NieR:Automata 1/4 Scale - 2B",
+      model: "SEM-02",
+      scale: "1:4",
+      heightCm: "52.2",
+      kind: "Statue",
+    },
+    {
+      name: "Marin Kitagawa: Swimsuit Ver.",
+      manufacturer: "FREEing",
+      scale: "1/4",
+      heightCm: "40",
+      kind: "Figure",
+    },
+  ];
+  await page.route("**/api/collectibles", (r) =>
+    r.fulfill({
+      json: pieces.map((piece, i) => ({
+        id: i + 1,
+        revision: 1,
+        hasPhoto: true,
+        details: { barcode: "", status: "Owned", currency: "EUR", ...piece },
+      })),
+    }),
+  );
+  await page.route("**/api/collectibles/*/photo?*", (r) =>
+    r.fulfill({ path: "tests/oshi.png" }),
+  );
+  await page.route("**/api/collectibles/art?*", (r) =>
+    r.fulfill({ path: "tests/isbn.png" }),
+  );
+  await page.goto("/#collectibles");
+  const modal = page.getByRole("dialog");
+  for (const [i, key] of ["marin-12232", "sem-02"].entries()) {
+    await page.locator(".piece-card").nth(i).click();
+    const image = modal.locator(".piece-art img");
+    await expect(image).toHaveAttribute(
+      "src",
+      "/api/collectibles/" + (i + 1) + "/photo?v=1",
+    );
+    await expect(
+      modal.getByRole("button", { name: /^Official photo/ }),
+    ).toHaveCount(3);
+    await modal.getByRole("button", { name: "Official photo 2" }).click();
+    await expect(image).toHaveAttribute(
+      "src",
+      "/api/collectibles/art?src=" + key + "-2",
+    );
+    await modal.getByRole("button", { name: "Use official photo" }).click();
+    await expect(modal.locator(".piece-art img")).toHaveAttribute(
+      "src",
+      "/api/collectibles/art?src=" + key + "-2",
+    );
+    await modal.getByRole("button", { name: "Cancel" }).click();
+    await expect(
+      page.locator(".piece-card").nth(i).locator("img"),
+    ).toHaveAttribute("src", "/api/collectibles/" + (i + 1) + "/photo?v=1");
+  }
+  await page.locator(".piece-card").nth(2).click();
+  await expect(
+    modal.getByRole("button", { name: /^Official photo/ }),
+  ).toHaveCount(0);
+});
+
+test("photo matches show gallery previews next to Use details before and after applying a match", async ({
+  page,
+}) => {
+  await page.route("**/api/scan?target=collectible", (r) =>
+    r.fulfill({
+      json: {
+        pieces: [
+          { name: "2B", kind: "Statue" },
+          { name: "Marin Kitagawa", kind: "Figure" },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/collectibles/search?*", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route("**/api/collectibles/research", (r) =>
+    r.fulfill({ json: { matches: [] } }),
+  );
+  await page.route("**/api/collectibles/art?*", (r) =>
+    r.fulfill({ path: "tests/isbn.png" }),
+  );
+  await page.goto("/#collectibles");
+  await page.getByLabel("Add from photo").setInputFiles("tests/oshi.png");
+  await page.getByRole("button", { name: "Identify with AI" }).click();
+  for (const [i, key] of ["sem-02", "marin-12232"].entries()) {
+    const row = page.locator(".review-row").nth(i);
+    await row.locator(".review-offers summary").click();
+    await expect(row.locator(".match-photos img")).toHaveCount(3);
+    await row.getByRole("button", { name: "Use official photo 3" }).click();
+    await row.getByRole("button", { name: "Use details" }).click();
+    await expect(row.locator(".piece-art img")).toHaveAttribute(
+      "src",
+      "/api/collectibles/art?src=" + key + "-3",
+    );
+    await expect(
+      row.getByRole("button", { name: "Official photo 3", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+  }
+});
+
+test("other devices receive individual and group changes without losing a draft", async ({
+  page,
+  browser,
+  request,
+  baseURL,
+}) => {
+  const tag = randomUUID();
+  const other = await browser.newPage({ baseURL });
+  const read = async () =>
+    (await (await request.get("/api/collectibles")).json()).filter(
+      (item: any) => item.details.name.endsWith(tag),
+    );
+  try {
+    await Promise.all([
+      page.goto("/#collectibles"),
+      other.goto("/#collectibles"),
+    ]);
+    await other
+      .getByRole("button", { name: "Add collectible", exact: true })
+      .click();
+    await other.getByLabel("Piece name").fill("Draft");
+    await page
+      .getByRole("button", { name: "Add collectible", exact: true })
+      .click();
+    await page.getByLabel("Piece name").fill("First " + tag);
+    await page.getByRole("button", { name: "Save collectible" }).click();
+    const cards = other.locator(".piece-card").filter({ hasText: tag });
+    await expect(cards).toHaveCount(1);
+    await expect(other.getByLabel("Piece name")).toHaveValue("Draft");
+    await other.getByRole("button", { name: "Cancel", exact: true }).click();
+    await cards.first().click();
+    const [first] = await read();
+    const url = "/api/collectibles/" + first.id + "?revision=" + first.revision;
+    expect(
+      (
+        await request.put(url, {
+          headers,
+          data: { details: { ...first.details, name: "Updated " + tag } },
+        })
+      ).ok(),
+    ).toBeTruthy();
+    await expect(other.getByRole("dialog")).toHaveAccessibleName(
+      "Updated " + tag,
+    );
+    const pieces = ["Second ", "Third "].map((n) => ({
+      details: {
+        name: n + tag,
+        kind: "Figure",
+        status: "Owned",
+        currency: "EUR",
+      },
+    }));
+    expect(
+      (
+        await request.post("/api/collectibles/batch", {
+          headers,
+          data: { pieces },
+        })
+      ).ok(),
+    ).toBeTruthy();
+    await expect(cards).toHaveCount(3);
+    expect(
+      (
+        await request.delete("/api/collectibles/" + first.id + "?revision=2", {
+          headers,
+        })
+      ).ok(),
+    ).toBeTruthy();
+    await expect(other.getByRole("dialog")).toHaveCount(0);
+    await expect(cards).toHaveCount(2);
+  } finally {
+    await other.close();
+    for (const i of await read())
+      await request.delete(
+        "/api/collectibles/" + i.id + "?revision=" + i.revision,
+        { headers },
+      );
+  }
 });

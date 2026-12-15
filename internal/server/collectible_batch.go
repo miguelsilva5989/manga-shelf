@@ -76,5 +76,6 @@ func (s *shelf) batchCollectibles(w http.ResponseWriter, r *http.Request) {
 		fail()
 		return
 	}
+	s.pieceChanges.notify()
 	reply(w, 200, object{"saved": len(input.Pieces) + len(input.Estimates)})
 }

@@ -32,6 +32,7 @@ type shelf struct {
 	assistant       assistant.Provider
 	pairing         phoneAccess
 	checks          releaseJobs
+	pieceChanges    collectibleChanges
 }
 
 // OpenDatabase prepares the schema for the web app and account provisioning.
@@ -135,6 +136,7 @@ func Run(db *sql.DB, views fs.FS) error {
 	api.HandleFunc("GET /api/tracking", s.tracking)
 	api.HandleFunc("PUT /api/books/{id}/tracking", s.saveTracking)
 	api.HandleFunc("GET /api/collectibles", s.collectibles)
+	api.HandleFunc("GET /api/collectibles/changes", s.pieceChanges.wait)
 	api.HandleFunc("POST /api/collectibles", s.changeCollectible)
 	api.HandleFunc("POST /api/collectibles/batch", s.batchCollectibles)
 	api.HandleFunc("PUT /api/collectibles/{id}", s.changeCollectible)

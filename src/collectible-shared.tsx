@@ -65,6 +65,7 @@ export type Props = {
 export type Suggestion = Partial<Piece> & {
   name: string;
   art?: string;
+  alternateArt?: string[];
   source?: string;
 };
 export const starters: Suggestion[] = [
@@ -93,6 +94,26 @@ export const starters: Suggestion[] = [
     heightCm: "10",
     barcode: "4580590178878",
   },
+  {
+    name: "Marin Kitagawa: Swimsuit Ver.",
+    kind: "Figure",
+    franchise: "My Dress-Up Darling",
+    character: "Marin Kitagawa",
+    manufacturer: "Good Smile Company",
+    edition: "Swimsuit Ver.",
+    scale: "1:7",
+    heightCm: "24",
+  },
+  {
+    name: "Square Enix Masterline NieR:Automata 1/4 Scale - 2B (YoRHa No. 2 Type B)",
+    kind: "Statue",
+    franchise: "NieR:Automata",
+    character: "2B",
+    manufacturer: "Prime 1 Studio / Square Enix",
+    model: "SEM-02",
+    scale: "1:4",
+    heightCm: "52.2",
+  },
 ];
 export const empty = (currency: string): Piece => ({
   name: "",
@@ -118,6 +139,38 @@ export const artURL = (key: string) =>
 export function exampleArt(p: Partial<Piece>) {
   const name = catalogName(p.name || "");
   const game = catalogName(p.franchise || "");
+  const model = catalogName(p.model || "");
+  const scale =
+    p.scale?.replace(/\s/g, "").replace("/", ":") ||
+    p.name?.match(/1[:/]\d+/)?.[0].replace("/", ":");
+  const maker = catalogName(p.manufacturer || "");
+  const product =
+    name + catalogName(p.edition || "") + catalogName(p.character || "");
+  if (
+    model === "sem02" ||
+    p.barcode === "4988601353359" ||
+    (product.includes("2b") &&
+      product.includes("masterline") &&
+      (game.includes("nier") || name.includes("nier")) &&
+      !/9s|deluxe|a2/.test(product) &&
+      (!scale || scale === "1:4") &&
+      (!p.heightCm || Number(p.heightCm) === 52.2) &&
+      !model)
+  )
+    return "sem-02";
+  if (
+    p.barcode === "4580828660854" ||
+    (product.includes("marinkitagawa") &&
+      product.includes("swimsuit") &&
+      !/nendoroid|figma/.test(product) &&
+      (!maker || maker.includes("goodsmile")) &&
+      (!scale || scale === "1:7") &&
+      (!p.heightCm || Number(p.heightCm) === 24) &&
+      (scale === "1:7" ||
+        Number(p.heightCm) === 24 ||
+        maker.includes("goodsmile")))
+  )
+    return "marin-12232";
   if (game.includes("expedition33") || name.includes("expedition33")) {
     if (name.includes("monolith") && p.kind !== "SteelBook") return "monolith";
     if (name.includes("steelbook")) return "steelbook";
@@ -133,6 +186,40 @@ export function exampleArt(p: Partial<Piece>) {
   )
     return "frieren";
   return "";
+}
+// Only exact editions get automatic artwork. Generic character names can
+// still be reviewed as suggestions without changing the displayed photo.
+function gallery(key: string) {
+  return key === "marin-12232" || key === "sem-02"
+    ? [key, key + "-2", key + "-3"]
+    : key
+      ? [key]
+      : [];
+}
+export function productPhotos(hit: Partial<Suggestion>) {
+  return [
+    ...new Set([
+      ...gallery(exampleArt(hit)),
+      ...gallery(hit.art || ""),
+      ...(hit.alternateArt || []),
+    ]),
+  ];
+}
+export function matchingExamples(piece: Partial<Piece>, online: Suggestion[]) {
+  const key = exampleArt(piece);
+  const name = catalogName(piece.name || "");
+  return starters.filter((s) => {
+    const id = exampleArt(s);
+    if (online.some((hit) => productPhotos(hit).includes(id))) return false;
+    if (key) return id === key;
+    if (piece.model || piece.scale || piece.heightCm || piece.barcode)
+      return false;
+    return (
+      ((name === "marinkitagawa" || name === "marinkitagawaswimsuitver") &&
+        id === "marin-12232") ||
+      ((name === "2b" || name === "yorhano2typeb") && id === "sem-02")
+    );
+  });
 }
 // Preserve measurements saved before height became a separate numeric field.
 // Ratios like 1/7 never imply the physical height.
@@ -304,7 +391,9 @@ export async function searchPiece(
       : products.status === "rejected" && !online.length
         ? products.reason.message
         : !online.length && !catalog.length
-          ? "No verified online match. Check the clues and try again."
+          ? matchingExamples(p, online).length
+            ? "Check the example photos and edition before saving."
+            : "No verified online match. Check the clues and try again."
           : "";
   return {
     online,
@@ -316,6 +405,10 @@ export async function searchPiece(
 
 export const official = (art: string) =>
   ["monolith", "stalker", "steelbook", "frieren"].includes(art) ||
+  /^(marin-12232|sem-02)(-[23])?$/.test(art) ||
+  art.startsWith(
+    "https://www.prime1studio.com/on/demandware.static/-/Sites-p1s-master-catalog/",
+  ) ||
   art.startsWith(
     "https://www.goodsmile.com/gsc-webrevo-sdk-storage-prd/product/image/",
   );
@@ -326,6 +419,7 @@ export function PhotoChoice({
   options,
   skip,
   replacing,
+  previewOnly,
   choose,
 }: {
   piece: Piece;
@@ -333,25 +427,24 @@ export function PhotoChoice({
   options: string[];
   skip?: boolean;
   replacing?: boolean;
+  previewOnly?: boolean;
   choose: (key?: string, skipCrop?: boolean) => void;
 }) {
   const art = [
     ...new Set(
-      [exampleArt(piece), ...options, piece.catalogArt].filter(
+      [...productPhotos(piece), ...options, piece.catalogArt].filter(
         (s): s is string => !!s,
       ),
     ),
   ];
   const [unavailable, setUnavailable] = useState<string[]>([]);
   if (!art.length && (!own || skip === undefined)) return null;
+  if (previewOnly && art.length + Number(!!own) < 2) return null;
+  const title = t(previewOnly ? "Preview photos" : "Display photo");
   const selected = piece.catalogArt || (!own ? exampleArt(piece) : "");
   return (
-    <div
-      className="display-choice"
-      role="group"
-      aria-label={t("Display photo")}
-    >
-      <strong>{t("Display photo")}</strong>
+    <div className="display-choice" role="group" aria-label={title}>
+      <strong>{title}</strong>
       <div>
         {own && (
           <button
@@ -363,7 +456,7 @@ export function PhotoChoice({
             {t("My photo")}
           </button>
         )}
-        {art.map((key) => (
+        {art.map((key, index) => (
           <button
             type="button"
             key={key}
@@ -387,9 +480,10 @@ export function PhotoChoice({
                   ? "Official photo"
                   : "Catalog photo",
             )}
+            {art.length > 1 ? " " + (index + 1) : ""}
           </button>
         ))}
-        {!exampleArt(piece) && (!own || skip !== undefined) && (
+        {!previewOnly && !exampleArt(piece) && (!own || skip !== undefined) && (
           <button
             type="button"
             aria-pressed={!selected && (!own || !!skip)}
@@ -399,7 +493,7 @@ export function PhotoChoice({
           </button>
         )}
       </div>
-      {own && (selected || skip) && (
+      {!previewOnly && own && (selected || skip) && (
         <small>
           {t(
             replacing

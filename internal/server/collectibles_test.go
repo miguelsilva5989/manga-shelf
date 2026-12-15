@@ -119,3 +119,51 @@ func TestCollectibleDisplayChoice(t *testing.T) {
 		t.Fatal("accepted unknown artwork URL")
 	}
 }
+
+func TestManufacturerGalleries(t *testing.T) {
+	const page = "https://www.goodsmile.com/en/product/12232/Marin%2BKitagawa%2BSwimsuit%2BVer."
+	const root = "/gsc-webrevo-sdk-storage-prd/product/image/"
+	data := []byte(`<img src="` + root + `12233/other.jpg"><img src="` + root + `12232/one.jpg">
+ <img src="` + root + `12232/one.jpg"><img src="https://www.goodsmile.com` + root + `12232/two.jpg">
+ <img src="https://evil.example` + root + `12232/bad.jpg"><img src="` + root + `12232/../bad.jpg">`)
+	photos := galleryImages(page, data)
+	if len(photos) != 2 || photos[0] != "https://www.goodsmile.com"+root+"12232/one.jpg" || photos[1] != "https://www.goodsmile.com"+root+"12232/two.jpg" {
+		t.Fatal(photos)
+	}
+	const prime = "https://www.prime1studio.com/niera-1-4-scale-2b-yorha-no-2-type-b/SEM-02.html"
+	const path = "/on/demandware.static/-/Sites-p1s-master-catalog/default/dw123ab/images/"
+	data = []byte(`<a href="` + path + `SEM-01DX/catalog/other.jpg"><a href="` + path + `SEM-02/catalog/right.jpg"><a href="` + path + `SEM-02/media/banner.jpg">`)
+	photos = galleryImages(prime, data)
+	if len(photos) != 1 || photos[0] != "https://www.prime1studio.com"+path+"SEM-02/catalog/right.jpg" {
+		t.Fatal(photos)
+	}
+	if len(galleryImages(prime+".evil", data)) > 0 || allowedProductArt("https://www.prime1studio.com"+path+"SEM-02/catalog/../unrelated.jpg") {
+		t.Error("accepted an untrusted gallery")
+	}
+}
+
+func TestCollectibleChangeBroadcast(t *testing.T) {
+	var changes collectibleChanges
+	version, first := changes.snapshot()
+	other, second := changes.snapshot()
+	if version != other {
+		t.Fatal("unstable version")
+	}
+	changes.notify()
+	for _, ch := range []<-chan struct{}{first, second} {
+		select {
+		case <-ch:
+		default:
+			t.Fatal("missed a change")
+		}
+	}
+	next, ch := changes.snapshot()
+	if next == version {
+		t.Fatal("version did not advance")
+	}
+	select {
+	case <-ch:
+		t.Fatal("new devices should wait for another change")
+	default:
+	}
+}

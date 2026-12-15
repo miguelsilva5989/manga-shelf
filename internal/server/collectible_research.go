@@ -41,6 +41,7 @@ type webMatch struct {
 	Scale        string    `json:"scale"`
 	Source       string    `json:"source"`
 	Art          string    `json:"art,omitempty"`
+	AlternateArt []string  `json:"alternateArt,omitempty"`
 	Estimate     *estimate `json:"estimate,omitempty"`
 }
 
@@ -97,8 +98,9 @@ func (s *shelf) researchCollectible(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for i := range matches {
-		if art := manufacturerImage(ctx, matches[i].Source); art != "" {
-			matches[i].Art = art
+		if photos := manufacturerGallery(ctx, matches[i].Source); len(photos) > 0 {
+			matches[i].Art = photos[0]
+			matches[i].AlternateArt = photos[1:]
 		}
 	}
 	reply(w, 200, object{"matches": matches, "question": question})
@@ -169,6 +171,7 @@ func readResearch(reader io.Reader, kind string) ([]webMatch, string, error) {
 		}
 		m.Estimate = nil
 		m.Art = images[m.Source]
+		m.AlternateArt = nil
 		if !collectiblePrice.MatchString(m.Height) || m.Height == "0" {
 			m.Height = ""
 		}

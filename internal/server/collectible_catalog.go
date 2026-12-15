@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,8 +33,10 @@ type productHit struct {
 // arbitrary hosts or query parameters from a listing or a client.
 var productArtURL = regexp.MustCompile(`^https://(cdn\.shopify\.com/s/files/|www\.goodsmile\.com/gsc-webrevo-sdk-storage-prd/|img\.amiami\.com/images/|i\.ebayimg\.com/images/|mediacdn\.aent-m\.com/prod-img/|www\.entertainmentearth\.com/images/|i5\.walmartimages\.com/(asr|seo)/|m\.media-amazon\.com/images/|images-na\.ssl-images-amazon\.com/images/)[a-zA-Z0-9_./+@-]+\.(jpg|jpeg|png|webp)$`)
 
+var primeArtURL = regexp.MustCompile(`^https://www\.prime1studio\.com/on/demandware\.static/-/Sites-p1s-master-catalog/default/dw[0-9a-f]+/images/([A-Za-z0-9_-]+)/catalog/[a-zA-Z0-9_.-]+\.(jpg|jpeg|png|webp)$`)
+
 func allowedProductArt(src string) bool {
-	return len(src) < 1024 && !strings.Contains(src, "..") && productArtURL.MatchString(src)
+	return len(src) < 1024 && !strings.Contains(src, "..") && (productArtURL.MatchString(src) || primeArtURL.MatchString(src))
 }
 
 func parseProducts(reader io.Reader, code string) ([]productHit, error) {
@@ -148,10 +151,16 @@ func searchCollectibles(w http.ResponseWriter, r *http.Request) {
 // These fixed product shots also work for already saved, unboxed pieces.
 // Cache only the small, bounded set of known images.
 var exampleSources = map[string]string{
-	"monolith":  "https://static.wixstatic.com/media/52610a_4a371947f3bd49db9865cebc42a29a06~mv2.png",
-	"steelbook": "https://static.wixstatic.com/media/52610a_f26a1a2faa2b48e8ab8a138f5f877813~mv2.png",
-	"stalker":   "https://storage.googleapis.com/plaion-helpcenter-static-eu/assets/f933cfa3-8641-4ed6-852c-62f6a320c605.jpg",
-	"frieren":   "https://www.goodsmile.com/gsc-webrevo-sdk-storage-prd/product/image/56111/751f1215c9303dc1cfbfb03e3d3b4dfb.jpg",
+	"marin-12232":   "https://www.goodsmile.com/gsc-webrevo-sdk-storage-prd/product/image/12232/Lwr2W8q3Fp1QdAYJVSey5x0KRbED7muk.jpg",
+	"marin-12232-2": "https://www.goodsmile.com/gsc-webrevo-sdk-storage-prd/product/image/12232/V2PF3UTSYLBxJHEwzqycpWKgQ548N6Ru.jpg",
+	"marin-12232-3": "https://www.goodsmile.com/gsc-webrevo-sdk-storage-prd/product/image/12232/Bj30KNW1Cgz4kr8wX2xAsuLnp5JMTfHv.jpg",
+	"sem-02":        "https://www.prime1studio.com/on/demandware.static/-/Sites-p1s-master-catalog/default/dw75ca791a/images/SEM-02/catalog/sem-02_a02.jpg",
+	"sem-02-2":      "https://www.prime1studio.com/on/demandware.static/-/Sites-p1s-master-catalog/default/dw7d96a3d5/images/SEM-02/catalog/sem-02_a01_press_mini_fix.jpg",
+	"sem-02-3":      "https://www.prime1studio.com/on/demandware.static/-/Sites-p1s-master-catalog/default/dw937b7c18/images/SEM-02/catalog/sem-02_a03.jpg",
+	"monolith":      "https://static.wixstatic.com/media/52610a_4a371947f3bd49db9865cebc42a29a06~mv2.png",
+	"steelbook":     "https://static.wixstatic.com/media/52610a_f26a1a2faa2b48e8ab8a138f5f877813~mv2.png",
+	"stalker":       "https://storage.googleapis.com/plaion-helpcenter-static-eu/assets/f933cfa3-8641-4ed6-852c-62f6a320c605.jpg",
+	"frieren":       "https://www.goodsmile.com/gsc-webrevo-sdk-storage-prd/product/image/56111/751f1215c9303dc1cfbfb03e3d3b4dfb.jpg",
 }
 var exampleCache sync.Map
 
@@ -195,37 +204,75 @@ func collectibleArt(w http.ResponseWriter, r *http.Request) {
 
 // Product pages sometimes supply a photo even when image search did not.
 // Restrict both the page and its declared image to the same manufacturer ID.
-var smileProduct = regexp.MustCompile(`^https://www\.goodsmile\.com/(en|ja|zh)/product/([0-9]+)/([a-zA-Z0-9_+.~-]|%2[Bb]|%20)+$`)
-var smileImage = regexp.MustCompile(`<meta\s+property="og:image"\s+content="([^"]+)"`)
+var smileProduct = regexp.MustCompile(`^https://www\.goodsmile\.com/(?:en|ja|zh)/product/([0-9]+)(?:/(?:[a-zA-Z0-9_+.~-]|%2[Bb]|%20)*)?/?$`)
+var primeProduct = regexp.MustCompile(`^https://www\.prime1studio\.com/[a-zA-Z0-9_-]+/([a-zA-Z0-9_-]+)\.html$`)
+var galleryLink = regexp.MustCompile(`(?:src|href|content)=["']([^"']+)["']`)
 
-func manufacturerImage(ctx context.Context, source string) string {
-	match := smileProduct.FindStringSubmatch(source)
-	if match == nil || strings.Contains(source, "..") {
-		return ""
+func manufacturerGallery(ctx context.Context, source string) []string {
+	page, _, _ := strings.Cut(source, "?")
+	page, _, _ = strings.Cut(page, "#")
+	if strings.Contains(page, "..") || (!smileProduct.MatchString(page) && !primeProduct.MatchString(page)) {
+		return nil
 	}
-	req, err := http.NewRequestWithContext(ctx, "GET", source, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, page, nil)
 	if err != nil {
-		return ""
+		return nil
 	}
 	res, err := productClient.Do(req)
 	if err != nil {
-		return ""
+		return nil
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
-		return ""
+		return nil
 	}
-	data, err := io.ReadAll(io.LimitReader(res.Body, 256<<10))
+	data, err := io.ReadAll(io.LimitReader(res.Body, 512<<10))
 	if err != nil {
-		return ""
+		return nil
 	}
-	image := smileImage.FindSubmatch(data)
-	if image == nil {
-		return ""
+	return galleryImages(page, data)
+}
+
+func galleryImages(page string, data []byte) []string {
+	smile, prime := smileProduct.FindStringSubmatch(page), primeProduct.FindStringSubmatch(page)
+	if smile == nil && prime == nil {
+		return nil
 	}
-	link := string(image[1])
-	if allowedProductArt(link) && strings.HasPrefix(link, "https://www.goodsmile.com/gsc-webrevo-sdk-storage-prd/product/image/"+match[2]+"/") {
-		return link
+	var photos []string
+	for _, match := range galleryLink.FindAllSubmatch(data, -1) {
+		link := string(match[1])
+		if smile != nil {
+			const origin = "https://www.goodsmile.com"
+			if strings.HasPrefix(link, "/") {
+				link = origin + link
+			}
+			if !strings.HasPrefix(link, origin+"/gsc-webrevo-sdk-storage-prd/product/image/"+smile[1]+"/") {
+				continue
+			}
+		} else {
+			if strings.HasPrefix(link, "/") {
+				link = "https://www.prime1studio.com" + link
+			}
+			image := primeArtURL.FindStringSubmatch(link)
+			if image == nil || image[1] != prime[1] {
+				continue
+			}
+		}
+		if !allowedProductArt(link) {
+			continue
+		}
+		for key, src := range exampleSources {
+			if src == link {
+				link = key
+				break
+			}
+		}
+		if !slices.Contains(photos, link) {
+			photos = append(photos, link)
+		}
+		if len(photos) == 3 {
+			break
+		}
 	}
-	return ""
+	return photos
 }

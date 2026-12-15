@@ -8,7 +8,8 @@ import {
   starters,
   empty,
   artURL,
-  exampleArt,
+  productPhotos,
+  matchingExamples,
   height,
   currencies,
   money,
@@ -127,16 +128,62 @@ export function Collectibles({
   }
   const [request, reload] = useState(0);
   useEffect(() => {
-    const controller = new AbortController();
-    setError("");
-    api<Item[]>("collectibles", { signal: controller.signal })
-      .then((list) => {
-        if (!controller.signal.aborted) setItems(list);
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(e.message);
-      });
-    return () => controller.abort();
+    let controller: AbortController | undefined;
+    let retry: ReturnType<typeof setTimeout>;
+    let loaded = false;
+    async function watch(signal: AbortSignal) {
+      try {
+        while (!signal.aborted) {
+          let version = "";
+          const list = await api<Item[]>(
+            "collectibles",
+            { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) },
+            (headers) => {
+              version = headers.get("X-Collectibles-Version") || "";
+            },
+          );
+          if (signal.aborted) return;
+          setError("");
+          loaded = true;
+          setItems(list);
+          select(
+            (current) => current && list.find((item) => item.id === current.id),
+          );
+          // Refresh the gallery and read-only details. An open editor retains
+          // its draft and original revision for conflict checks on save.
+          if (!version) return;
+          while (!signal.aborted) {
+            const changed = await api<boolean>(
+              "collectibles/changes?since=" + encodeURIComponent(version),
+              { signal: AbortSignal.any([signal, AbortSignal.timeout(40000)]) },
+            );
+            if (changed) break;
+          }
+        }
+      } catch (e) {
+        if (signal.aborted) return;
+        if (!loaded) setError((e as Error).message);
+        retry = setTimeout(resume, 5000);
+      }
+    }
+    function resume() {
+      clearTimeout(retry);
+      controller?.abort();
+      if (document.hidden) return;
+      controller = new AbortController();
+      void watch(controller.signal);
+    }
+    resume();
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", resume);
+    window.addEventListener("pageshow", resume);
+    return () => {
+      clearTimeout(retry);
+      controller?.abort();
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("pageshow", resume);
+    };
   }, [request]);
   const list = items || [];
   const titles = [...new Set(books.map((b) => b.title))].sort();
@@ -410,9 +457,10 @@ export function Collectibles({
       )}
       {selected && (
         <Details
+          key={path(selected)}
           item={selected}
           close={() => select(undefined)}
-          edit={() => start(selected.details, selected)}
+          edit={(piece) => start(piece, selected)}
           another={() => {
             const { franchise, edition, location, box, barcode, status } =
               selected.details;
@@ -455,7 +503,7 @@ function Details({
 }: {
   item: Item;
   close: () => void;
-  edit: () => void;
+  edit: (piece: Piece) => void;
   remove: () => void;
   another: () => void;
   linked?: () => void;
@@ -464,6 +512,8 @@ function Details({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const p = item.details;
+  const [preview, setPreview] = useState(p.catalogArt);
+  const displayed = { ...p, catalogArt: preview };
   const rows = [
     ["Game or series", p.franchise],
     ["Edition / set", p.edition],
@@ -481,7 +531,23 @@ function Details({
   return (
     <Modal title={p.name} wide close={close}>
       <div className="piece-detail">
-        <Art piece={p} src={photoURL(item)} />
+        <div>
+          <Art piece={displayed} src={preview ? undefined : photoURL(item)} />
+          <PhotoChoice
+            piece={displayed}
+            own={photoURL(item)}
+            options={p.catalogArt ? [p.catalogArt] : []}
+            previewOnly
+            choose={setPreview}
+          />
+          {preview && preview !== p.catalogArt && (
+            <button onClick={() => edit(displayed)}>
+              {t(
+                official(preview) ? "Use official photo" : "Use catalog photo",
+              )}
+            </button>
+          )}
+        </div>
         <div>
           <strong>
             {t(p.kind)} · {t(p.status)}
@@ -501,7 +567,7 @@ function Details({
               {t("Estimated value")} <Value value={p.estimate} />
             </p>
           )}
-          <button onClick={edit}>
+          <button onClick={() => edit(p)}>
             <Search />
             {t("Photos & prices")}
           </button>
@@ -554,7 +620,7 @@ function Details({
             <Box />
             {t("Add another piece from set")}
           </button>
-          <button className="primary" onClick={edit}>
+          <button className="primary" onClick={() => edit(p)}>
             <Pencil />
             {t("Edit")}
           </button>
@@ -658,13 +724,9 @@ function Editor({
       clues,
     );
     if (found.question) ask(found.question);
-    const known = starters.filter(
-      (s) => exampleArt(s) && exampleArt(s) === exampleArt(target),
-    );
+    const known = matchingExamples(target, found.online);
     setOptions(
-      [...found.online, ...found.catalog]
-        .map((h) => h.art || exampleArt(h))
-        .filter(Boolean),
+      [...found.online, ...known, ...found.catalog].flatMap(productPhotos),
     );
     results([
       ...found.online,
@@ -685,17 +747,19 @@ function Editor({
     });
   }
   function useCatalogArt(hit: Suggestion) {
-    const art = hit.art || exampleArt(hit);
-    setOptions((prev) => [...new Set([art, ...prev])]);
+    const photos = productPhotos(hit);
+    const art = photos[0];
+    setOptions((prev) => [...new Set([...photos, ...prev])]);
     set({ ...(p.name.trim() ? p : matchDetails(p, hit)), catalogArt: art });
     notify("Only the chosen display photo will be saved.");
   }
   function apply(hit: Suggestion) {
     showExamples(false);
     const next = matchDetails(p, hit);
-    const art = hit.art || exampleArt(hit);
+    const photos = productPhotos(hit);
+    const art = photos[0];
     if (art) {
-      setOptions((prev) => [...new Set([art, ...prev])]);
+      setOptions((prev) => [...new Set([...photos, ...prev])]);
       if (!src) next.catalogArt = art;
     }
     set(next);
@@ -984,68 +1048,77 @@ function Editor({
                 <small>{t("Choose a suggestion to fill in details")}</small>
               )}
               {(hits || (examples && !p.name ? starters : startersForName)).map(
-                (hit, i) => (
-                  <div className="piece-hit" key={i}>
-                    <button type="button" onClick={() => apply(hit)}>
-                      {hit.art || exampleArt(hit) ? (
-                        <img
-                          alt=""
-                          loading="lazy"
-                          src={artURL(hit.art || exampleArt(hit))}
-                          onError={(e) => (e.currentTarget.hidden = true)}
-                        />
-                      ) : (
-                        <Plus />
-                      )}
-                      <span>
-                        {hit.name}
-                        <small>
-                          {[
-                            hit.franchise,
-                            hit.manufacturer,
-                            hit.model,
-                            hit.barcode,
-                            hit.heightCm && hit.heightCm + " cm",
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </small>
-                      </span>
-                    </button>
-                    {hit.source && (
-                      <a href={hit.source} target="_blank" rel="noreferrer">
-                        {new URL(hit.source).hostname}
-                      </a>
-                    )}
-                    {(hit.art || exampleArt(hit)) && (
-                      <button type="button" onClick={() => useCatalogArt(hit)}>
-                        {t(
-                          official(hit.art || exampleArt(hit))
-                            ? "Use official photo"
-                            : "Use catalog photo",
+                (hit, i) => {
+                  const art = productPhotos(hit)[0];
+                  return (
+                    <div className="piece-hit" key={i}>
+                      <button type="button" onClick={() => apply(hit)}>
+                        {art ? (
+                          <img
+                            alt=""
+                            loading="lazy"
+                            src={artURL(art)}
+                            onError={(e) => (e.currentTarget.hidden = true)}
+                          />
+                        ) : (
+                          <Plus />
                         )}
+                        <span>
+                          {hit.name}
+                          <small>
+                            {[
+                              !art &&
+                                hit.source &&
+                                t("No photo available for this match."),
+                              hit.franchise,
+                              hit.manufacturer,
+                              hit.model,
+                              hit.barcode,
+                              hit.heightCm && hit.heightCm + " cm",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </small>
+                        </span>
                       </button>
-                    )}
-                    {hit.estimate &&
-                      (!p.box ||
-                        hit.source ||
-                        p.kind === "Collector's edition") && (
-                        <>
-                          <Value value={hit.estimate} />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              set({ ...p, estimate: hit.estimate });
-                              results(undefined);
-                              notify("Estimate added. Save to keep it.");
-                            }}
-                          >
-                            {t("Use estimate")}
-                          </button>
-                        </>
+                      {hit.source && (
+                        <a href={hit.source} target="_blank" rel="noreferrer">
+                          {new URL(hit.source).hostname}
+                        </a>
                       )}
-                  </div>
-                ),
+                      {art && (
+                        <button
+                          type="button"
+                          onClick={() => useCatalogArt(hit)}
+                        >
+                          {t(
+                            official(art)
+                              ? "Use official photo"
+                              : "Use catalog photo",
+                          )}
+                        </button>
+                      )}
+                      {hit.estimate &&
+                        (!p.box ||
+                          hit.source ||
+                          p.kind === "Collector's edition") && (
+                          <>
+                            <Value value={hit.estimate} />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                set({ ...p, estimate: hit.estimate });
+                                results(undefined);
+                                notify("Estimate added. Save to keep it.");
+                              }}
+                            >
+                              {t("Use estimate")}
+                            </button>
+                          </>
+                        )}
+                    </div>
+                  );
+                },
               )}
               {hits && (
                 <button type="button" onClick={() => results(undefined)}>

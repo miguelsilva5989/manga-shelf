@@ -142,6 +142,9 @@ func (item *savedCollectible) scan(row interface{ Scan(...any) error }) error {
 const collectibleColumns = "id,revision,details,photo IS NOT NULL"
 
 func (s *shelf) collectibles(w http.ResponseWriter, r *http.Request) {
+	// Capture the version before querying so a concurrent write always triggers another read.
+	version, _ := s.pieceChanges.snapshot()
+	w.Header().Set("X-Collectibles-Version", version)
 	rows, err := s.DB.QueryContext(r.Context(), "SELECT "+collectibleColumns+" FROM collectibles ORDER BY id DESC")
 	if err != nil {
 		problem(w, 500, "Could not load collectibles.")
@@ -228,6 +231,7 @@ func (s *shelf) changeCollectible(w http.ResponseWriter, r *http.Request) {
 			problem(w, 409, conflict)
 			return
 		}
+		s.pieceChanges.notify()
 		reply(w, 200, true)
 		return
 	}
@@ -262,5 +266,6 @@ func (s *shelf) changeCollectible(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	s.pieceChanges.notify()
 	reply(w, 200, item)
 }
