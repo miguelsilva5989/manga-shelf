@@ -1,7 +1,11 @@
+import { t } from "./i18n";
+import { LibraryHelp, hint } from "./help";
+import { useLoanCount } from "./tracking";
 import { StoreLinks } from "./store-links";
 import { WishButton, type Wishes } from "./wishlist";
 import { useState } from "react";
 import {
+  HandHeart,
   Heart,
   ScanLine,
   BookOpenCheck,
@@ -78,6 +82,7 @@ export function profile(b: Book) {
   const rating = b.rating || (source && known?.[2]) || "Unrated";
   const age = bracket(rating);
   return {
+    introduction: known?.[5],
     tags,
     genre: tags[0] || "Uncategorized",
     source,
@@ -100,10 +105,14 @@ export function DiscoverFilters({
   setGenre,
   suggest,
   openTracking,
+  openLoans,
+  bookCount,
   openInventory,
   openWishlist,
   wishCount,
 }: {
+  openLoans: () => void;
+  bookCount: number;
   openTracking: () => void;
   openInventory: () => void;
   openWishlist: () => void;
@@ -115,6 +124,7 @@ export function DiscoverFilters({
   setGenre: (g: string) => void;
   suggest: () => void;
 }) {
+  const count = useLoanCount(bookCount);
   const options = [
     ...new Set(
       groups
@@ -131,15 +141,15 @@ export function DiscoverFilters({
       <label>
         <ShieldAlert />
         <select
-          aria-label="Age filter"
+          aria-label={t("Age filter")}
           value={age}
           onChange={(e) => setAge(e.target.value)}
         >
-          <option value="">All ratings</option>
-          <option value="nonadult">Hide mature &amp; unrated</option>
+          <option value="">{t("All ratings")}</option>
+          <option value="nonadult">{t("Hide mature & unrated")}</option>
           {ageGroups.map((a) => (
             <option key={a} value={a}>
-              {a === "Mature" ? "Mature / 18+" : a}
+              {t(a === "Mature" ? "Mature / 18+" : a)}
             </option>
           ))}
         </select>
@@ -147,34 +157,39 @@ export function DiscoverFilters({
       <label>
         <Tags />
         <select
-          aria-label="Genre filter"
+          aria-label={t("Genre filter")}
           value={genre}
           onChange={(e) => setGenre(e.target.value)}
         >
-          <option value="">All genres</option>
+          <option value="">{t("All genres")}</option>
           {options.map((g) => (
             <option key={g}>{g}</option>
           ))}
         </select>
       </label>
-      <button onClick={openTracking}>
-        <BookOpenCheck /> Reading &amp; loans
+      <button {...hint("Reading & loans")} onClick={openTracking}>
+        <BookOpenCheck /> {t("Reading & loans")}
       </button>
-      <button onClick={openInventory}>
-        <ScanLine /> Shelf audit
+      <button {...hint("On loan")} onClick={openLoans}>
+        <HandHeart /> {t("On loan")}{" "}
+        {count !== undefined && <b className="lend-count">{count}</b>}
+      </button>
+      <button {...hint("Shelf audit")} onClick={openInventory}>
+        <ScanLine /> {t("Shelf audit")}
       </button>
       <button
+        {...hint("Wishlist")}
         onClick={openWishlist}
-        aria-label={"Wishlist · " + wishCount}
-        title="Wishlist"
+        aria-label={t("Wishlist") + " · " + wishCount}
       >
         <Heart />
-        <span>Wishlist</span> {wishCount || ""}
+        <span>{t("Wishlist")}</span> {wishCount || ""}
       </button>
-      <button onClick={suggest}>
+      <button {...hint("Suggest manga")} onClick={suggest}>
         <Sparkles />
-        Suggest manga
+        {t("Suggest manga")}
       </button>
+      <LibraryHelp />
     </div>
   );
 }
@@ -186,19 +201,21 @@ export function Guidance({ book }: { book: Book }) {
       {p.mature && <ShieldAlert />}
       <strong className={p.mature ? "adult-text" : ""}>
         {p.mature ? "Mature content · " : ""}
-        {p.rating === "Unrated"
-          ? "Unrated"
-          : p.rating === "Mature"
-            ? "Parental advisory"
-            : p.rating}
+        {t(
+          p.rating === "Unrated"
+            ? "Unrated"
+            : p.rating === "Mature"
+              ? "Parental advisory"
+              : p.rating,
+        )}
       </strong>
       {p.source ? (
         <a href={p.source} target="_blank" rel="noreferrer">
-          English rating source
+          {t("English rating source")}
           <ArrowUpRight />
         </a>
       ) : (
-        book.rating && <span>Custom rating</span>
+        book.rating && <span>{t("Custom rating")}</span>
       )}
       {p.tags.map((tag) => (
         <span key={tag}>{tag}</span>
@@ -354,8 +371,8 @@ export function Discover({
               setAudience(e.target.value);
             }}
           >
-            <option value="">All ratings</option>
-            <option value="nonadult">Hide mature &amp; unrated</option>
+            <option value="">{t("All ratings")}</option>
+            <option value="nonadult">{t("Hide mature & unrated")}</option>
             {ageGroups.map((a) => (
               <option key={a}>{a}</option>
             ))}
@@ -388,7 +405,7 @@ export function Discover({
               <div className="pick-actions">
                 <div className="book-links">
                   <a href={b.url} rel="noreferrer" target="_blank">
-                    Publisher <ArrowUpRight />
+                    {t("Publisher")} <ArrowUpRight />
                   </a>
                   <StoreLinks book={pickBook(b)} region={region} />
                 </div>

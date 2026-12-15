@@ -1,0 +1,77 @@
+.series-summary,
+.synopsis p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--soft);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.series-summary {
+  max-width: 84ch;
+  margin: 7px 0 14px;
+}
+.synopsis {
+  margin: 16px 0;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: var(--quiet);
+  font-size: 14px;
+}
+.synopsis a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 12px;
+  color: var(--soft);
+  font-size: 12px;
+}
+.synopsis button.link {
+  min-height: 28px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+/* The overlay button spans the entire tile. Show focus on the title instead. */
+.collection-card .series .series-toggle:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.collection-card
+  .series
+  .series-toggle:focus-visible
+  ~ .series-info
+  .book-name {
+  text-decoration: underline;
+  text-decoration-color: var(--soft);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.shelf-contents .collection-card:is(:hover, .expanded) {
+  border-color: var(--line);
+}
+.collection-card .series .series-summary,
+.series-overview .series-summary {
+  display: none;
+}
+@media (min-width: 950px) {
+  .shelf-contents .collection-card.expanded .series:has(.series-summary) {
+    grid-template-columns: var(--card-cover) minmax(0, 355px) minmax(0, 1fr);
+  }
+  .collection-card.expanded .series .series-summary,
+  .series-overview .series-summary {
+    display: block;
+    font:
+      400 14px/1.6 DM,
+      sans-serif;
+    color: var(--soft);
+    margin: 0;
+    max-width: 67ch;
+    text-align: left;
+  }
+  .series-overview .series-summary {
+    margin-top: 7px;
+  }
+  .collection-card.expanded .series .series-summary {
+    padding: 5px 35px 5px 24px;
+    border-left: 1px solid var(--line);
+  }
+}

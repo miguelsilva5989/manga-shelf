@@ -170,11 +170,9 @@ test("manually add a missed spine, then fix its volume number", async ({
     await page.getByLabel("Volume", { exact: true }).fill("2");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Volume updated")).toBeVisible();
+    await expect(page.locator(".toast:popover-open")).toBeInViewport();
     await expect(card).not.toContainText("Missing");
-    await expect(card.locator(".series-toggle")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    await expect(page.getByRole("dialog", { name })).toBeVisible();
     await expect(page.getByLabel("Edit volume 2")).toBeVisible();
   } finally {
     await cleanup(request, name);
@@ -276,7 +274,7 @@ test("translations, grouping, cover upload and collection edits survive reload",
     );
     await card.click();
     await expect(page.locator(".owned-book")).toHaveCount(2);
-    await card.click();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
     await expect(page.locator(".owned-book")).toHaveCount(0);
     await card.click();
     await page
@@ -311,6 +309,7 @@ test("translations, grouping, cover upload and collection edits survive reload",
     await card.click();
     await page.getByRole("button", { name: "Reset cover" }).click();
     await expect(card.locator("img")).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Group by Type" }).click();
     await expect(
       page.getByRole("heading", { name: /Light novel/ }),
@@ -587,13 +586,17 @@ test("edit ISBN by barcode or AI preserves the book and other edits", async ({
     await page.getByLabel("Edition or publisher").fill("Revised");
     const scan = page.getByRole("button", { name: "Scan ISBN" });
     await scan.click();
-    await page.getByLabel("Close", { exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Scan ISBN", exact: true })
+      .getByLabel("Close", { exact: true })
+      .click();
     await expect(page.getByLabel("Edition or publisher")).toHaveValue(
       "Revised",
     );
     await scan.click();
     await page
-      .locator("dialog input[type=file]")
+      .getByRole("dialog", { name: "Scan ISBN", exact: true })
+      .locator("input[type=file]")
       .setInputFiles("tests/oshi.png");
     await expect(page.getByLabel("ISBN-13")).toHaveValue("9781975363178");
     await expect(page.getByLabel("Series", { exact: true })).toHaveValue(name);
@@ -613,14 +616,17 @@ test("edit ISBN by barcode or AI preserves the book and other edits", async ({
     await scan.click();
     await page.getByRole("button", { name: /Read printed ISBN/ }).click();
     await page
-      .locator("dialog input[type=file]")
-      .last()
+      .getByRole("dialog", { name: "Read printed ISBN", exact: true })
+      .getByRole("button", { name: "Choose photo" })
       .setInputFiles("tests/isbn.png");
     if (await page.getByLabel(/OpenAI API key/).isVisible())
       await page.getByLabel(/OpenAI API key/).fill("test");
     await page.getByRole("button", { name: /Analyze photo/ }).click();
     await expect(page.getByLabel("ISBN-13")).toHaveValue("9781421536255");
-    await page.getByLabel("Close", { exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Edit volume", exact: true })
+      .getByLabel("Close", { exact: true })
+      .click();
     const saved = (await (await request.get("/api/books")).json()).filter(
       (b: any) => b.title === name,
     );
@@ -635,7 +641,7 @@ test("edit ISBN by barcode or AI preserves the book and other edits", async ({
   }
 });
 
-test("individual spines and expanded jackets lift and open the correct volume", async ({
+test("individual spines and series dialog jackets open the correct volume", async ({
   page,
 }) => {
   const books = Array.from({ length: 13 }, (_, i) => ({
@@ -672,10 +678,10 @@ test("individual spines and expanded jackets lift and open the correct volume", 
   await expect(dialog).toHaveAccessibleName("Volume 5");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator(".volume-cover")).toHaveCount(13);
-  await page.locator(".series-toggle").click();
-  await expect(page.locator(".volume-cover")).toHaveCount(0);
+  await expect(spines.nth(3)).toBeFocused();
   await more.click();
+  await expect(dialog).toHaveAccessibleName("Orchard");
+  await expect(page.locator(".volume-cover")).toHaveCount(13);
   const covers = page.locator(".volume-cover");
   await expect(covers.first()).toBeFocused();
   await covers.last().hover();
@@ -684,18 +690,23 @@ test("individual spines and expanded jackets lift and open the correct volume", 
     "none",
   );
   await covers.last().click();
-  await expect(dialog).toHaveAccessibleName("Volume 13");
-  await expect(dialog.getByLabel("Next owned volume")).toBeDisabled();
-  await dialog.getByRole("button", { name: "Edit volume" }).click();
+  const volume = page.getByRole("dialog", { name: "Volume 13" });
+  await expect(volume.getByLabel("Next owned volume")).toBeDisabled();
+  await volume.getByRole("button", { name: "Edit volume" }).click();
   await expect(page.getByLabel("Volume", { exact: true })).toHaveValue("13");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveAccessibleName("Orchard");
   await page.keyboard.press("Escape");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByLabel("Smaller cards").click();
+  await page.locator(".series-toggle").click();
   await covers.nth(2).hover();
   await expect(covers.nth(2).locator(".jacket")).toHaveCSS("transform", "none");
   await covers.nth(2).focus();
   await page.keyboard.press("Enter");
-  await expect(dialog).toHaveAccessibleName("Volume 3");
+  await expect(page.getByRole("dialog", { name: "Volume 3" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(covers.nth(2)).toBeFocused();
 });
 
 test("photo review reconciles a verified subtitle and imprint without crossing languages", async ({
@@ -925,7 +936,7 @@ test("release shopping uses titles for Libristo and preserves the edition on Ama
   ).toHaveAttribute("aria-expanded", "false");
 });
 
-test("only one series expands across groups, spines and gallery cards", async ({
+test("series dialogs stay centered without moving the shelf in either layout", async ({
   page,
 }) => {
   const books = [
@@ -957,28 +968,68 @@ test("only one series expands across groups, spines and gallery cards", async ({
       isbn: "",
     },
   ];
+  books.push(
+    ...Array.from({ length: 24 }, (_, i) => ({
+      ...books[2],
+      id: 703 + i,
+      volume: String(i + 4),
+    })),
+  );
   await page.route("**/api/books", (route) => route.fulfill({ json: books }));
   await page.goto("/");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  const card = (title: string) =>
-    page.locator(".collection-card").filter({ hasText: title });
-  const trigger = (title: string) => card(title).locator(".series-toggle");
-  await trigger("Maple").click();
-  await expect(card("Maple").locator(".series-body")).toBeVisible();
-  await trigger("Oak").click();
-  await expect(trigger("Maple")).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator(".series-body")).toHaveCount(1);
-  await trigger("Pine").click();
-  await expect(trigger("Oak")).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator(".series-body")).toHaveCount(1);
-  await page.getByLabel("Detailed cards").click();
-  await card("Maple")
-    .getByRole("button", { name: "Open volume 1 details" })
-    .click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(trigger("Pine")).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator(".series-body")).toHaveCount(1);
-  await trigger("Maple").click();
-  await expect(page.locator(".series-body")).toHaveCount(0);
+  const trigger = (title: string) =>
+    page.getByRole("button", { name: new RegExp("^" + title + " ·") });
+  const dialog = page.getByRole("dialog");
+  const cards = page.locator(".collection-card");
+  const positions = () =>
+    cards.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().toJSON()),
+    );
+  for (const width of [390, 1440]) {
+    const height = width === 390 ? 844 : 960;
+    await page.setViewportSize({ width, height });
+    await page.getByLabel("Cover gallery").click();
+    let bounds;
+    for (const title of ["Maple", "Oak", "Pine"]) {
+      const button = trigger(title);
+      await button.scrollIntoViewIfNeeded();
+      await expect(button).toHaveAttribute("aria-haspopup", "dialog");
+      const before = await positions();
+      await button.click();
+      await expect(dialog).toHaveAccessibleName(title);
+      const box = (await dialog.boundingBox())!;
+      expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
+      expect(box.y + box.height / 2).toBeCloseTo(height / 2, 0);
+      bounds ??= box;
+      expect(box).toEqual(bounds);
+      expect(await positions()).toEqual(before);
+      const body = dialog.locator(".series-body");
+      expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+        0,
+      );
+      await dialog.getByRole("heading", { name: title }).click();
+      await expect(dialog).toBeVisible();
+      if (title === "Oak") {
+        await dialog.locator(".volume-cover").last().scrollIntoViewIfNeeded();
+        expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+        await expect(
+          dialog.getByLabel("Close", { exact: true }),
+        ).toBeInViewport();
+        await dialog.getByLabel("Close", { exact: true }).click();
+      } else if (title === "Pine") {
+        await page.mouse.click(2, 400);
+      } else {
+        await page.keyboard.press("Escape");
+      }
+      await expect(dialog).toHaveCount(0);
+      await expect(button).toBeFocused();
+      expect(await positions()).toEqual(before);
+    }
+    await page.getByLabel("Detailed cards").click();
+    await trigger("Pine").click();
+    await expect(dialog).toHaveAccessibleName("Pine");
+    expect(await dialog.boundingBox()).toEqual(bounds);
+    await page.keyboard.press("Escape");
+  }
 });

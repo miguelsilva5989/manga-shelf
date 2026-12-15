@@ -64,7 +64,7 @@ Use the same account setup command as above. The app requires secure cookies, so
 
 ## Configure image recognition
 
-Choose a provider and model in [AI settings](../README.md#ai-settings). For server defaults, edit the corresponding variables in `.env` and recreate the app with `docker compose up -d --no-deps --force-recreate app`. Leave unused keys empty. A key configured on the server can incur charges from anyone who signs into the shared account.
+Choose a provider and model in [AI settings](../README.md#ai-settings). For server defaults, edit the corresponding variables in `.env` and recreate the app with `docker compose up -d --no-deps --force-recreate app`. Leave unused keys empty. A key configured on the server can incur charges from anyone who signs into the shared account. [Ask Shelf](../README.md#ask-shelf) shares photo settings by default. To use a dedicated model, configure `ASK_SHELF_URL`, `ASK_SHELF_MODEL` and optionally `ASK_SHELF_API_KEY` before recreating the app. If you use your own reverse proxy, allow streaming responses on `/api/assistant` and a request timeout above 100 seconds.
 
 ## Manage and update
 

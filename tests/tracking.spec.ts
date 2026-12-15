@@ -31,7 +31,8 @@ test("volume progress, personal reviews and loans persist independently", async 
     await page.goto("/");
     const card = page.locator(".collection-card").filter({ hasText: title });
     await card.locator(".series-toggle").click();
-    await card.getByRole("button", { name: "View volume 1 details" }).click();
+    const series = page.getByRole("dialog", { name: title });
+    await series.getByRole("button", { name: "View volume 1 details" }).click();
     const modal = page.getByRole("dialog");
     await modal
       .getByRole("combobox", { name: "Reading status" })
@@ -52,8 +53,8 @@ test("volume progress, personal reviews and loans persist independently", async 
     ).toBeVisible();
     await expect(modal.getByLabel("Current page")).toHaveValue("42");
     await page.keyboard.press("Escape");
-    await expect(card).toContainText("On loan");
-    await expect(card).not.toContainText("Example reader");
+    await expect(series).toContainText("On loan");
+    await expect(series).not.toContainText("Example reader");
     const original = {
       id,
       status: "reading",

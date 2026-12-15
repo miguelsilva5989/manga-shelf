@@ -1,3 +1,5 @@
+import { t, quantity } from "./i18n";
+import { locationsChanged } from "./locations";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, BookOpen, MapPin, ScanBarcode } from "lucide-react";
 import {
@@ -21,7 +23,7 @@ const byTitle = new Intl.Collator(undefined, {
 });
 const name = (b: Book) =>
   b.title + " · " + (b.volume ? "Vol. " + b.volume : standaloneLabel(b));
-const countBooks = (n: number) => n + (n === 1 ? " book" : " books");
+const countBooks = (n: number) => quantity(n, "{count} book", "{count} books");
 
 function resumeAudit(): Set<number> {
   try {
@@ -55,13 +57,13 @@ function AuditBook({ book, location }: { book: Copy; location?: string }) {
       <span className="audit-copy">
         <strong>{name(book)}</strong>
         <span>
-          {[languages[book.language || ""], book.edition, book.binding]
+          {[t(languages[book.language || ""] || ""), book.edition, book.binding]
             .filter(Boolean)
             .join(" · ")}
         </span>
         <span>
           <MapPin size={12} />
-          {location || "Unassigned"}
+          {location || t("Unassigned")}
         </span>
       </span>
     </>
@@ -113,14 +115,16 @@ export function Inventory({ books }: { books: Book[] }) {
       <>
         <p role="alert">{error}</p>
         <button className="full" onClick={load}>
-          Try again
+          {t("Try again")}
         </button>
       </>
     ) : (
-      <p role="status">Loading locations…</p>
+      <p role="status">{t("Loading locations…")}</p>
     );
   if (!copies.length)
-    return <p className="muted">Add books to your shelf to start an audit.</p>;
+    return (
+      <p className="muted">{t("Add books to your shelf to start an audit.")}</p>
+    );
 
   const places = [...new Set(Object.values(locations))].sort(byTitle.compare);
   const query = normal(search);
@@ -168,7 +172,7 @@ export function Inventory({ books }: { books: Book[] }) {
     return (
       <div className="shelf-audit">
         <button className="audit-back" onClick={() => setScanning(false)}>
-          <ArrowLeft /> Back to audit
+          <ArrowLeft /> {t("Back to audit")}
         </button>
         <Barcode
           inventory
@@ -190,7 +194,7 @@ export function Inventory({ books }: { books: Book[] }) {
               (checked.has(book.id) ? "Already checked · " : "Checked · ") +
                 name(book) +
                 " · " +
-                (locations[book.id] || "Unassigned") +
+                (locations[book.id] || t("Unassigned")) +
                 (book.isbn ? "" : " · Matched by release ISBN"),
             );
           }}
@@ -231,6 +235,7 @@ export function Inventory({ books }: { books: Book[] }) {
               else delete updated[book.id];
             }
             setLocations(updated);
+            locationsChanged();
             setNotice(
               result.location
                 ? "Moved " +
@@ -265,9 +270,11 @@ export function Inventory({ books }: { books: Book[] }) {
             }}
           >
             <ArrowLeft />
-            Back
+            {t("Back")}
           </button>
-          <strong>Review {countBooks(review.length)}</strong>
+          <strong>
+            {t("Review")} {countBooks(review.length)}
+          </strong>
         </div>
         <div className="audit-list">
           {review.map((book) => (
@@ -277,13 +284,13 @@ export function Inventory({ books }: { books: Book[] }) {
           ))}
         </div>
         <label className="audit-field">
-          New physical location
+          {t("New physical location")}
           <input
             disabled={saving || clear}
             value={destination}
             onChange={(e) => setDestination(e.target.value)}
             maxLength={100}
-            placeholder="Bookcase A · Shelf 2"
+            placeholder={t("Bookcase A · Shelf 2")}
             list="audit-places"
           />
           <datalist id="audit-places">
@@ -300,7 +307,7 @@ export function Inventory({ books }: { books: Book[] }) {
               disabled={saving}
               onChange={(e) => setClear(e.target.checked)}
             />
-            Clear locations instead
+            {t("Clear locations instead")}
           </label>
         )}
         <p>
@@ -310,7 +317,7 @@ export function Inventory({ books }: { books: Book[] }) {
               ? "Skipping " +
                 countBooks(review.length - changed.length) +
                 " already at this location."
-              : "Custom shelf groups stay the same."}
+              : t("Custom shelf groups stay the same.")}
         </p>
         {error && <p role="alert">{error}</p>}
         <button
@@ -318,10 +325,10 @@ export function Inventory({ books }: { books: Book[] }) {
           disabled={saving || (!next && !clear) || !changed.length}
         >
           {saving
-            ? "Saving…"
+            ? t("Saving…")
             : clear
               ? "Clear location for " + countBooks(changed.length)
-              : "Move " + countBooks(changed.length)}
+              : t("Move") + " " + countBooks(changed.length)}
         </button>
       </form>
     );
@@ -331,18 +338,21 @@ export function Inventory({ books }: { books: Book[] }) {
     <div className="shelf-audit">
       <div className="audit-actions">
         <strong>
-          {found.length} of {matches.length} checked
+          {t("{found} of {total} checked", {
+            found: found.length,
+            total: matches.length,
+          })}
         </strong>
         <select
-          aria-label="Physical location"
+          aria-label={t("Physical location")}
           value={scope}
           onChange={(e) => {
             setScope(e.target.value);
             setNotice("");
           }}
         >
-          <option value="all">All locations</option>
-          <option value="-">Unassigned</option>
+          <option value="all">{t("All locations")}</option>
+          <option value="-">{t("Unassigned")}</option>
           {places.map((p) => (
             <option key={p} value={"-" + p}>
               {p}
@@ -358,8 +368,8 @@ export function Inventory({ books }: { books: Book[] }) {
       <div className="audit-actions">
         <input
           type="search"
-          aria-label="Search audit"
-          placeholder="Title, shelf or ISBN"
+          aria-label={t("Search audit")}
+          placeholder={t("Title, shelf or ISBN")}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -367,17 +377,17 @@ export function Inventory({ books }: { books: Book[] }) {
           }}
         />
         <button onClick={() => setScanning(true)}>
-          <ScanBarcode /> Scan
+          <ScanBarcode /> {t("Scan")}
         </button>
       </div>
       <div className="audit-status">
         {["All", "Checked", "Not checked"].map((filter) => (
           <button
-            key={filter}
+            key={t(filter)}
             aria-pressed={status === filter}
             onClick={() => setStatus(filter)}
           >
-            {filter}
+            {t(filter)}
           </button>
         ))}
       </div>
@@ -394,7 +404,7 @@ export function Inventory({ books }: { books: Book[] }) {
             )
           }
         >
-          {allChecked ? "Uncheck all shown" : "Check all shown"}
+          {allChecked ? t("Uncheck all shown") : t("Check all shown")}
         </button>
       </div>
       <div className="audit-list">
@@ -411,15 +421,19 @@ export function Inventory({ books }: { books: Book[] }) {
         {!visible.length && (
           <p>
             {status === "Not checked" && matches.length
-              ? "Every book in this search is checked."
-              : "No books match these filters."}
+              ? t("Every book in this search is checked.")
+              : t("No books match these filters.")}
           </p>
         )}
       </div>
       <p>
         {found.length
-          ? "Only checked books in this search will move. Checks stay in this tab."
-          : "Check books as you find them, then assign a physical location. Checks stay in this tab."}
+          ? t(
+              "Only checked books in this search will move. Checks stay in this tab.",
+            )
+          : t(
+              "Check books as you find them, then assign a physical location. Checks stay in this tab.",
+            )}
       </p>
       <button
         className="primary"
@@ -432,8 +446,8 @@ export function Inventory({ books }: { books: Book[] }) {
       >
         <MapPin />
         {found.length
-          ? "Review move · " + countBooks(found.length)
-          : "Move checked books"}
+          ? t("Review move") + " · " + countBooks(found.length)
+          : t("Move checked books")}
       </button>
     </div>
   );

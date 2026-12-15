@@ -22,7 +22,8 @@ test("manual title suggestions and photo one-shots need no invented volume", asy
   );
   await page.goto("/");
   await page.getByText("Add manually", { exact: true }).click();
-  await page.getByPlaceholder("Series title").fill("look");
+  await expect(page.getByPlaceholder("Series title")).toBeFocused();
+  await page.keyboard.type("look");
   await page.getByRole("button", { name: /Look Back.*Catalog/ }).click();
   await expect(
     page.getByRole("button", { name: "Add to shelf" }),

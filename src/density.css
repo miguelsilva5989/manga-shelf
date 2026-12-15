@@ -394,15 +394,15 @@
   );
   gap: var(--card-gap);
 }
-.details .collection-card:not(.expanded),
-.details .collection-card:not(.expanded) .series {
+.details .collection-card,
+.details .collection-card .series {
   border-radius: var(--card-radius);
 }
-.shelf-contents .details .collection-card:not(.expanded) .series {
+.shelf-contents .details .collection-card .series {
   padding: var(--card-inset);
   gap: var(--card-space);
 }
-.details .collection-card:not(.expanded) .book-name {
+.details .collection-card .book-name {
   font-size: var(--card-font);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -410,19 +410,19 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.details .collection-card:not(.expanded) .fold {
+.details .collection-card .fold {
   right: var(--card-inset);
   top: var(--card-inset);
 }
 .shelf-contents:not([data-size="large"])
   .details
-  .collection-card:not(.expanded)
+  .collection-card
   .series-info {
   gap: 3px;
 }
 .shelf-contents:not([data-size="large"])
   .details
-  .collection-card:not(.expanded)
+  .collection-card
   :is(.imprint, .complete, .estimated, .missing) {
   font-size: 12px;
   max-width: 100%;
@@ -431,50 +431,41 @@
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.shelf-contents[data-size="medium"]
-  .details
-  .collection-card:not(.expanded)
-  .bindings {
+.shelf-contents[data-size="medium"] .details .collection-card .bindings {
   margin-top: 2px;
   gap: 1px;
 }
-.shelf-contents[data-size="medium"]
-  .details
-  .collection-card:not(.expanded)
-  .binding {
+.shelf-contents[data-size="medium"] .details .collection-card .binding {
   font-size: 10px;
 }
 .shelf-contents:is([data-size="small"], [data-size="tiny"])
   .details
-  .collection-card:not(.expanded)
+  .collection-card
   :is(.fold, .imprint-name, .shelf-tag) {
   display: none;
 }
 .shelf-contents:is([data-size="small"], [data-size="tiny"])
   .details
-  .collection-card:not(.expanded)
+  .collection-card
   :is(.book-name, .tags) {
   max-width: 100%;
 }
 .shelf-contents:is([data-size="small"], [data-size="tiny"])
   .details
-  .collection-card:not(.expanded)
+  .collection-card
   .tags {
   order: -1;
 }
 .shelf-contents:is([data-size="small"], [data-size="tiny"])
   .details
-  .collection-card:not(.expanded)
+  .collection-card
   .tags
   span {
   font-size: 11px;
   background: none;
   padding: 0;
 }
-.shelf-contents[data-size="tiny"]
-  .details
-  .collection-card:not(.expanded)
-  .tags {
+.shelf-contents[data-size="tiny"] .details .collection-card .tags {
   display: none;
 }
 .shelf-contents:is([data-size="small"], [data-size="tiny"])
@@ -527,34 +518,28 @@
 }
 .shelf-contents:is([data-size="tiny"], [data-size="small"])
   .gallery
-  .collection-card:not(.expanded)
+  .collection-card
   .series {
   padding: 0;
   gap: 8px;
 }
 .shelf-contents:is([data-size="tiny"], [data-size="small"])
   .gallery
-  .collection-card:not(.expanded)
+  .collection-card
   .book-name {
   font-size: 14px;
 }
 .shelf-contents:is([data-size="tiny"], [data-size="small"])
   .gallery
-  .collection-card:not(.expanded)
+  .collection-card
   .plain-cover {
   font-size: 13px;
   padding: 9px 5px;
 }
-.shelf-contents[data-size="tiny"]
-  .gallery
-  .collection-card:not(.expanded)
-  .book-name {
+.shelf-contents[data-size="tiny"] .gallery .collection-card .book-name {
   font-size: 13px;
 }
-.shelf-contents[data-size="tiny"]
-  .gallery
-  .collection-card:not(.expanded)
-  .tags {
+.shelf-contents[data-size="tiny"] .gallery .collection-card .tags {
   display: grid;
   font-size: 11px;
 }
@@ -632,7 +617,7 @@
   }
   .shelf-contents:is([data-size="tiny"], [data-size="small"])
     .gallery
-    .collection-card:not(.expanded)
+    .collection-card
     .tags {
     display: grid;
     font-size: 11px;
@@ -644,27 +629,21 @@
   }
   .shelf-contents:not([data-size="large"])
     .gallery
-    .collection-card:not(.expanded)
+    .collection-card
     .book-name {
     font-size: 14px;
   }
-  .shelf-contents[data-size="tiny"]
-    .gallery
-    .collection-card:not(.expanded)
-    .book-name {
+  .shelf-contents[data-size="tiny"] .gallery .collection-card .book-name {
     font-size: 12px;
   }
   .shelf-contents[data-size="tiny"]
     .gallery
-    .collection-card:not(.expanded)
+    .collection-card
     .tags
     span:first-child {
     display: none;
   }
-  .shelf-contents[data-size="tiny"]
-    .gallery
-    .collection-card:not(.expanded)
-    .jacket {
+  .shelf-contents[data-size="tiny"] .gallery .collection-card .jacket {
     border-radius: 3px 6px 6px 3px;
   }
 }
@@ -747,21 +726,21 @@
 }
 .shelf-contents:is([data-size="small"], [data-size="tiny"])
   .details
-  .collection-card:not(.expanded)
+  .collection-card
   .bindings {
   margin: 2px 0 0;
   gap: 2px;
 }
 .shelf-contents:is([data-size="small"], [data-size="tiny"])
   .details
-  .collection-card:not(.expanded)
+  .collection-card
   .bindings
   :is(.spine, .more-spines) {
   min-height: 24px;
 }
 .shelf-contents:is([data-size="small"], [data-size="tiny"])
   .details
-  .collection-card:not(.expanded)
+  .collection-card
   .binding
   :is(svg, .space-mark) {
   display: none;

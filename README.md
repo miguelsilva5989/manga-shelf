@@ -2,7 +2,7 @@
 
 Track your manga by series, edition and language. Scan a barcode with your phone, photograph a bookshelf, or enter a volume by hand. Manga Shelf checks publisher catalogs to show which released books you still need.
 
-[Try the iOS and Android app](docs/mobile.md) · [Self-host with Docker](docs/self-hosting.md) · [Run locally](#run-locally) · [Configure AI](#ai-settings)
+[Try the iOS and Android app](docs/mobile.md) · [Self-host with Docker](docs/self-hosting.md) · [Run locally](#run-locally) · [Ask Shelf](#ask-shelf) · [Connect an MCP client](docs/mcp.md) · [Configure AI](#ai-settings)
 
 ![Dark mode gallery with the illustrated overview, Manga pinned and six series on the shelf](docs/screenshots/library.png)
 
@@ -28,7 +28,7 @@ unset shelf_password
 - Use the [Expo phone app](docs/mobile.md) for a live connection to the hosted library. Save a read-only copy in **Store mode** to check barcodes, missing volumes and your wishlist without reaching your home server.
 
 - Tap the pin beside a group heading to move it to the top. Tap it again to unpin. Each grouping remembers its own pins across devices, with the most recent first. In **Type**, Manga starts pinned and Art book sorts last unless you pin it.
-- Tap a series to expand its collection. Select a numbered spine or cover for volume details. Use the arrows to browse owned books. **+N** reveals the full list.
+- Tap a series to open its collection in a centered window. Close it with **×**, click outside, or press **Escape** to return to the same spot on the shelf. Select a numbered spine or cover for volume details. Use the arrows to browse owned books. **+N** reveals the full list.
 - Switch between gallery and detailed cards. Adjust **Card size** to fit more books per row. In compact layouts, tap the volume number to reveal its controls.
 - Group by type, language, publisher, genre or custom shelf. Use **Organize** to change the language, type or shelf for an edition.
 - The compact header expands to a day or night illustration. Theme, layout and size preferences stay in your browser.
@@ -56,6 +56,20 @@ bun dev
 
 Open [Manga Shelf](http://127.0.0.1:7480/). The desktop listener only accepts local connections. Restart it with `bun dev` after rebuilding or changing server settings. Stop the local database with `pg_ctl -D "$PWD/.local/postgres" stop` after stopping the app. To use an existing dedicated PostgreSQL database instead, set `SHELF_DB` to its pgx connection string before startup. The app creates its volumes table and unique indexes at startup.
 
+## Ask Shelf
+
+Open **Ask Shelf** next to **On my shelf**, inside a series, or on a volume. Opening it from a book limits every query to that edition. Choose **Whole library** to start a broader conversation.
+
+- Use the shortcuts without an AI key to see your collection summary, missing volumes, upcoming releases or wishlist. **Suggest manga** opens the built-in recommendations.
+- **Plan a shopping trip** estimates up to 12 published, missing volumes using your saved currency and price settings. It prioritizes complete reports and shorter gaps. You can skip wishlist entries. Check the source cards for catalog dates, partial reports and ISBNs before buying. Prices are estimates.
+- For free-form questions, open **Assistant settings** and choose a [provider](#ai-settings) and model with tool calling and streaming. Try “What can I finish for €40?” or “Which of these are on my wishlist?” Stop a reply at any time. The model has read-only access. You can open a volume or save an individual release yourself with the heart on its card.
+
+Each typed question can make two provider calls, one to choose queries and one to write the answer. These can include your question, up to four recent exchanges, collecting preferences, selected edition or volume, currency and matching shelf data. The queries omit shelf labels, physical locations, loan and reading records, reviews, credentials and photos. Anything you type can be shared with the provider. The ten most recent conversations are kept in this tab’s session storage, with up to 12 exchanges each. Delete chats from **Recent chats**. Preferences stay in this browser until you clear them.
+
+## Connect an MCP client
+
+Ask an external assistant which editions you own, what is missing or which wishlist entries match a title. The optional [MCP server](docs/mcp.md) uses the official Go SDK and runs over stdio. The seven tools read the existing database without starting the web app. No Manga Shelf AI key is required.
+
 ## Hosting without Docker
 
 A hosted instance uses one shared library and one account. Supply a dedicated PostgreSQL connection string in `SHELF_DB`, a stable application key in `APP_KEY` (a `base64:` prefix followed by 32 random bytes encoded in base64), and the hostname in `SHELF_HOST`. Build with `bun run build` and `go build -o manga-shelf .`. Set the initial password by running `./manga-shelf set-password USERNAME` with the password supplied on standard input. Run `./manga-shelf` from the directory containing `public/`.
@@ -67,7 +81,7 @@ Setting `SHELF_HOST` enables sign-in and binds HTTP to all interfaces on port 74
 - **Scan barcode** reads EAN-13 in the browser from the live camera or a photo. You can type the ISBN too. The scanner checks your shelf and saved release listings first. If needed, it sends only the ISBN to Open Library and optionally Google Books. When a matching book has no ISBN, choose **Add ISBN to existing book** to fill it without changing your other details. For a possible edition mismatch, choose **Review match** before confirming, or add a separate edition. An existing ISBN is never overwritten by this shortcut. Catalog data can be incomplete. Confirm or correct the series, volume and edition.
 - **Edit volume → Scan ISBN** fills just the ISBN from a camera or a barcode photo. For printed digits, choose **Read printed ISBN from photo with AI** and then **Analyze photo**. This sends the photo to your selected provider using the same settings as a bookshelf scan. Check the number before tapping **Save changes**.
 - **Scan bookshelf** accepts a camera picture or file. Take a straight-on, well-lit photo of a short row with readable numbers. The browser resizes the image and re-encodes it as JPEG. Only **Analyze photo** submits the image to the Go app and the selected provider. The app does not persist scan photos. The model uses visible clues such as spine height, thickness, lettering and binding to suggest the book format. Check its suggestion against the book, particularly when standard and Deluxe editions both have hard covers. Check every suggestion, add missed spines and save the selected rows. Uncertain matches start unchecked.
-- **Add manually** suggests series from your shelf first. After three characters and a short pause, the server searches Open Library using the title and selected language (English by default). Suggestions include novels, general books and art books. For **The Art of S.T.A.L.K.E.R. 2**, choose **Art book** and **Standalone**. The game number stays in the title. Pick a suggestion to fill editable details. A specific print result can fill the volume and ISBN. For example, search for **Lord of Mysteries** or **The Clown Part 1**. The prefilled ISBN clears if you edit the volume or edition. You can also finish the form without a catalog or AI key. Choose **One-shot** or **Standalone** for an unnumbered book, including during scan review. Open a series to edit or remove a saved volume. Opening another series closes the previous one across all groups. Tap the open card again to collapse it. Each ISBN is unique. The series title, edition, language, type and volume number together must also be unique. Keep the same edition label across a translation.
+- **Add manually** suggests series from your shelf first. After three characters and a short pause, the server searches Open Library using the title and selected language (English by default). Suggestions include novels, general books and art books. For **The Art of S.T.A.L.K.E.R. 2**, choose **Art book** and **Standalone**. The game number stays in the title. Pick a suggestion to fill editable details. A specific print result can fill the volume and ISBN. For example, search for **Lord of Mysteries** or **The Clown Part 1**. The prefilled ISBN clears if you edit the volume or edition. You can also finish the form without a catalog or AI key. Choose **One-shot** or **Standalone** for an unnumbered book, including during scan review. Open a series to edit or remove a saved volume. Each ISBN is unique. The series title, edition, language, type and volume number together must also be unique. Keep the same edition label across a translation.
 
 ## Library tools
 
@@ -92,7 +106,7 @@ Filter the shelf and release calendar by genre and age, group by primary genre o
 
 ## Covers and release checks
 
-The server downloads jackets to PostgreSQL automatically, first using release listings or ISBNs. For photos without ISBNs it checks supported publisher or distributor pages and searches Open Library by title and language. Publisher lookups distinguish ranges, one-shots, Yen On novels and the English Solo Leveling comic edition. When a matching publisher cover becomes available, it replaces the cached Open Library image. Your uploaded covers take priority. Unspecified language uses an English artwork suggestion only. The cover status panel shows queued books, failures and the next retry. Expand it to retry immediately or add an ISBN. Automatic retries start after two minutes and then repeat every six hours. A missing publisher can be grouped with a single matching edition when the volume fits directly between two neighbors. This leaves saved publisher data unchanged. For missing or incorrect art, expand a collection and use the photo button under a volume. The browser resizes the photo, and the server saves a JPEG in PostgreSQL. **Reset cover** deletes that photo. Custom cover uploads stay on your server.
+The server downloads jackets to PostgreSQL automatically, first using release listings or ISBNs. For photos without ISBNs it checks supported publisher or distributor pages and searches Open Library by title and language. Publisher lookups distinguish ranges, one-shots, Yen On novels and the English Solo Leveling comic edition. When a matching publisher cover becomes available, it replaces the cached Open Library image. Your uploaded covers take priority. Unspecified language uses an English artwork suggestion only. The cover status panel shows queued books, failures and the next retry. Expand it to retry immediately or add an ISBN. Automatic retries start after two minutes and then repeat every six hours. A missing publisher can be grouped with a single matching edition when the volume fits directly between two neighbors. This leaves saved publisher data unchanged. For missing or incorrect art, open a collection and use the photo button under a volume. The browser resizes the photo, and the server saves a JPEG in PostgreSQL. **Reset cover** deletes that photo. Custom cover uploads stay on your server.
 
 The server automatically checks numbered series with a saved language, then refreshes successful reports daily. Partial reports retry after an hour and failed lookups after six hours. **Check releases** also runs a manual check. Sources include VIZ, Yen Press, Seven Seas (including Ghost Ship), Kodansha paperbacks and selected English series distributed by Penguin Random House, Norma Editorial and Ivrea Spain. Ivrea listings can confirm published volumes without individual release dates or ISBNs. Other editions can match Open Library by language, publisher, title and physical format. These requests send title and language to the catalog service. Use the exact title on the book and set its language. Limited catalogs, variant names, special editions and omnibus numbering may prevent a match. Long series may need another check to finish. The Dark Horse Deluxe lists for Berserk and Hellsing use individual publisher records and need a catalog update for any new releases.
 
@@ -106,7 +120,7 @@ The overview counts published volumes verified as of the last successful check. 
 
 In **Account → Amazon marketplace**, choose your store and save it. The shared library defaults to Amazon Spain. Changing stores leaves the language and edition untouched. Check the listing’s language, binding and availability before ordering. The app does not place orders or check stock.
 
-**Wishlist**, **Suggest manga** and **More like this** include shopping links. Expand a series to choose a missing or upcoming volume in your saved language. You can also search from the release calendar.
+**Wishlist**, **Suggest manga** and **More like this** include shopping links. Open a series to choose a missing or upcoming volume in your saved language. You can also search from the release calendar.
 
 - **Libristo** opens a Google search such as `Libristo Golden Kamuy vol 2` across regional storefronts. For editions in languages other than English, the search also includes the language.
 - **Amazon** searches your selected marketplace by ISBN-13 when available. Otherwise it uses the title and any known volume, language, publisher and binding.
@@ -135,13 +149,29 @@ Run `docker compose up -d --no-deps --force-recreate app` to apply the change. W
 
 OpenAI is the default, with `gpt-6.3-astra` and low reasoning effort. Override the ID if your account uses a different model. Gemini and OpenRouter require an explicit model ID. Overrides in the browser last for this tab until reload. Switching provider clears the previous override and key. Each provider has a separate server credential.
 
-Only **Analyze photo** sends an image and your optional key to the server for recognition. The server calls the selected provider. Provider usage fees and data policies apply. OpenAI requests set `store` to false. Never commit your credentials.
+**Analyze photo** sends the selected image and optional key to the server. **Ask Shelf** shares the provider settings and sends your optional key with typed questions. Its shortcuts work without sending a key or calling a model. Provider fees and data policies apply. OpenAI requests set `store` to false. Never commit credentials.
+
+To give Ask Shelf a separate model, set `ASK_SHELF_URL` to a full Chat Completions endpoint, such as `http://127.0.0.1:8080/v1/chat/completions`, and `ASK_SHELF_MODEL` to the model ID. Use `ASK_SHELF_API_KEY` if that endpoint requires one. The model must support required tool calls and streaming. This overrides the shared provider for chat only. Photo settings and browser keys stay separate. Use HTTPS for remote endpoints. In Docker, use an address reachable from the app container, where loopback refers to the container itself.
 
 ## Pair a phone with the local development server
 
 On a trusted private network choose **Pair phone → Create pairing code** on the desktop and scan the QR code with the phone. The HTTPS server on the private IPv4 address and port 7481 opens only on request. The QR contains a one-use token valid for five minutes. Keep it private. The certificate is self-signed. Verify the address and SHA-256 fingerprint on the desktop before trusting it. If you cannot verify it, use a photo file on the desktop. Some mobile browsers restrict live video with self-signed certificates. No firewall rules are changed.
 
-One paired phone can access the library and run billable analyses for up to 12 hours. **Pair phone → Turn off**, creating a new code, or restarting the app revokes access. The phone needs a connection to the PC. This temporary browser pairing requires a live connection. For offline shopping use the [hosted library and Expo app](docs/mobile.md).
+One paired phone can access the library and run billable scans and Ask Shelf questions for up to 12 hours. **Pair phone → Turn off**, creating a new code, or restarting the app revokes access. The phone needs a connection to the PC. This temporary browser pairing requires a live connection. For offline shopping use the [hosted library and Expo app](docs/mobile.md).
+
+## Project layout
+
+The root `main.go` embeds the Inertia view and selects the web server, password command or MCP server. Build from the repository root with `go build .`.
+
+| Directory | Responsibility |
+| --- | --- |
+| `internal/library` | Book and release types, validation, edition grouping and shared PostgreSQL reads |
+| `internal/catalog` | Publisher catalogs, ISBN lookups, title suggestions and cover matching |
+| `internal/server` | HTTP routes, accounts, schema initialization, scanning and background workers |
+| `internal/tools` | Shared read-only queries, filters and response fields |
+| `internal/mcpserver` | Stdio transport and MCP tool registration |
+| `internal/assistant` | Ask Shelf conversations, provider streaming and shopping plans |
+| `src`, `packages/core`, `apps/mobile` | Web UI, shared TypeScript library logic and Expo app |
 
 ## Checks
 

@@ -1,3 +1,4 @@
+import {t} from "./i18n";
 import { useEffect, useState } from "react";
 import { BookOpen, Check, ChevronDown, HandHeart, Star } from "lucide-react";
 import { api, languages, standaloneLabel, type Book } from "./books";
@@ -25,7 +26,7 @@ const initial = {
 
 const changed = "shelf-tracking-changed";
 
-// Only mounted panels and the expanded series hold loan data. Never put it in
+// Only mounted panels and open dialogs hold loan data. Never put it in
 // local storage or in the book objects passed to exports and search providers.
 export function useTracking(active: boolean) {
   const [entries, setEntries] = useState<Map<number, Entry>>();
@@ -82,7 +83,7 @@ function TrackingMessage({
   if (tracking.error)
     return (
       <p role="alert">
-        {tracking.error} <button onClick={tracking.retry}>Try again</button>
+        {tracking.error} <button onClick={tracking.retry}>{t("Try again")}</button>
       </p>
     );
   return (
@@ -93,7 +94,7 @@ function TrackingMessage({
 }
 
 function readingLabel({ status, page }: Progress) {
-  return status === "reading" && page ? "Page " + page : statuses[status];
+  return status === "reading" && page ? t("Page")+" " + page : t(statuses[status]);
 }
 
 export function TrackingBadge({ entry }: { entry?: Entry }) {
@@ -115,7 +116,7 @@ export function TrackingBadge({ entry }: { entry?: Entry }) {
       )}
       {entry.borrower && (
         <span>
-          <HandHeart /> On loan
+          <HandHeart /> {t("On loan")}
         </span>
       )}
     </span>
@@ -207,7 +208,7 @@ function Editor({
     >
       <div className="tracking-fields">
         <label>
-          Reading status
+          {t("Reading status")}
           <select
             value={status}
             disabled={busy}
@@ -215,20 +216,20 @@ function Editor({
           >
             {Object.entries(statuses).map(([key, label]) => (
               <option key={key} value={key}>
-                {label}
+                {t(label)}
               </option>
             ))}
           </select>
         </label>
         {status === "reading" && (
           <label>
-            Current page
+            {t("Current page")}
             <input
               type="number"
               inputMode="numeric"
               min={0}
               max={99999}
-              placeholder="Optional"
+              placeholder={t("Optional")}
               value={page}
               disabled={busy}
               onChange={(e) => setPage(e.target.value)}
@@ -251,50 +252,50 @@ function Editor({
         ))}
         {stars > 0 && (
           <button type="button" disabled={busy} onClick={() => setStars(0)}>
-            Clear
+            {t("Clear")}
           </button>
         )}
       </div>
       <details open={!!entry.review}>
-        <summary>Private review</summary>
+        <summary>{t("Private review")}</summary>
         <textarea
           disabled={busy}
-          aria-label="Private review"
+          aria-label={t("Private review")}
           rows={3}
           maxLength={1000}
           value={review}
-          placeholder="What did you think?"
+          placeholder={t("What did you think?")}
           onChange={(e) => setReview(e.target.value)}
         />
       </details>
       {entry.borrower ? (
         <div className="tracking-return">
-          <span>On loan to {loanSummary(entry)}</span>
+          <span>{t("On loan to")} {loanSummary(entry)}</span>
           <button
             type="button"
             disabled={busy || dirty}
             onClick={() => void save(true)}
           >
-            Mark returned
+            {t("Mark returned")}
           </button>
         </div>
       ) : (
         <details>
-          <summary>Lend this book</summary>
+          <summary>{t("Lend this book")}</summary>
           <div className="tracking-fields">
             <label>
-              Borrower
+              {t("Borrower")}
               <input
                 autoComplete="off"
                 maxLength={100}
-                placeholder="Name"
+                placeholder={t("Name")}
                 value={borrower}
                 disabled={busy}
                 onChange={(e) => setBorrower(e.target.value)}
               />
             </label>
             <label>
-              Lent on
+              {t("Lent on")}
               <input
                 type="date"
                 required={lending}
@@ -309,7 +310,7 @@ function Editor({
       )}
       {dirty && (
         <button className="primary" disabled={busy}>
-          <Check /> Save changes
+          <Check /> {t("Save changes")}
         </button>
       )}
       {error && <p role="alert">{error}</p>}
@@ -317,9 +318,44 @@ function Editor({
   );
 }
 
-export function TrackingPanel({ books }: { books: Book[] }) {
+export function useLoanCount(bookCount: number) {
+  const [count, setCount] = useState<number>();
+  useEffect(() => {
+    let request: AbortController;
+    const refresh = () => {
+      request?.abort();
+      request = new AbortController();
+      const { signal } = request;
+      // Older servers return all entries even when a count is requested.
+      api<number | Entry[]>("tracking?count=loans", { signal })
+        .then((n) => {
+          if (!signal.aborted)
+            setCount(
+              Array.isArray(n) ? n.filter((entry) => entry.borrower).length : n,
+            );
+        })
+        .catch(() => {
+          if (!signal.aborted) setCount(undefined);
+        });
+    };
+    refresh();
+    window.addEventListener(changed, refresh);
+    window.addEventListener("focus", refresh);
+    const timer = setInterval(() => {
+      if (!document.hidden) refresh();
+    }, 30000);
+    return () => {
+      clearInterval(timer);
+      request.abort();
+      window.removeEventListener(changed, refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [bookCount]);
+  return count;
+}
+export function TrackingPanel({ books,loans }: { books: Book[]; loans?:boolean }) {
   const tracking = useTracking(true);
-  const [filter, setFilter] = useState<Filter>("reading");
+  const [filter, setFilter] = useState<Filter>(loans?"loan":"reading");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<number>();
   const [notice, setNotice] = useState("");
@@ -372,7 +408,7 @@ export function TrackingPanel({ books }: { books: Book[] }) {
             }}
           >
             <strong>{byFilter[key].length}</strong>
-            {filters[key]}
+            {t(filters[key])}
           </button>
         ))}
       </div>
@@ -380,8 +416,8 @@ export function TrackingPanel({ books }: { books: Book[] }) {
         <input
           type="search"
           autoComplete="off"
-          aria-label="Search books or borrowers"
-          placeholder="Search title, ISBN or borrower"
+          aria-label={t("Search books or borrowers")}
+          placeholder={t("Search title, ISBN or borrower")}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -397,8 +433,8 @@ export function TrackingPanel({ books }: { books: Book[] }) {
       {!matches.length && (
         <p className="muted">
           {search
-            ? "No matches in this list."
-            : "No books here yet. Open a volume on your shelf to update its reading status or lend it out."}
+            ? t("No matches in this list.") : filter==="loan"?t("No books on loan.")
+            : t("No books here yet. Open a volume on your shelf to update its reading status or lend it out.")}
         </p>
       )}
       {matches.map((book) => {
@@ -429,7 +465,7 @@ export function TrackingPanel({ books }: { books: Book[] }) {
                 <span>
                   {[
                     book.volume ? "Vol. " + book.volume : standaloneLabel(book),
-                    languages[book.language || ""],
+                    t(languages[book.language || ""] || ""),
                     book.inferred || book.edition,
                     readingLabel(entry),
                     entry.stars ? "★ " + entry.stars + "/5" : "",
@@ -440,7 +476,7 @@ export function TrackingPanel({ books }: { books: Book[] }) {
                 {entry.review && (
                   <span className="tracking-review">{entry.review}</span>
                 )}
-                {entry.borrower && <span>On loan to {loanSummary(entry)}</span>}
+                {entry.borrower && <span>{t("On loan to")} {loanSummary(entry)}</span>}
               </span>
               <ChevronDown />
             </button>

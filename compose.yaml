@@ -27,6 +27,9 @@ services:
       APP_URL: https://${SHELF_HOST:-localhost}
       SHELF_HOST: ${SHELF_HOST:-localhost}
       SHELF_DB: postgres://shelf:${DB_PASSWORD:?required}@db/shelf?sslmode=disable
+      ASK_SHELF_URL: ${ASK_SHELF_URL:-}
+      ASK_SHELF_MODEL: ${ASK_SHELF_MODEL:-}
+      ASK_SHELF_API_KEY: ${ASK_SHELF_API_KEY:-}
       AI_CATALOG_REPAIR: ${AI_CATALOG_REPAIR:-false}
       AI_PROVIDER: ${AI_PROVIDER:-openai}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}

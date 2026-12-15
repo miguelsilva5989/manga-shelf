@@ -30,7 +30,7 @@ test("mature romantic comedy uses tone, not just age or fantasy", async ({
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await page.locator(".series-toggle").click();
   await page.getByRole("button", { name: "More like this" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: "More like this" });
   const select = dialog.getByLabel("Recommendation age filter");
   await expect(select).toHaveValue("Mature");
   await expect(dialog.getByRole("article").first()).toContainText("Sex comedy");
@@ -66,6 +66,8 @@ test("mature romantic comedy uses tone, not just age or fantasy", async ({
   await select.selectOption("Teen");
   await expect(dialog).not.toContainText("Sex comedy");
   await expect(dialog).toContainText("Kaguya-sama");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: seed.title })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByLabel("Search title or ISBN").fill("A new series");
   await page.getByRole("button", { name: "Search catalog" }).click();

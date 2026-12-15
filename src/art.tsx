@@ -378,6 +378,7 @@ export function Spines({
       {items.length > count && (
         <button
           className="more-spines"
+          aria-haspopup="dialog"
           type="button"
           aria-label={"Show all " + items.length + " volumes"}
           onClick={showAll}

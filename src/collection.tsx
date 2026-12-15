@@ -1,3 +1,14 @@
+import { AskButton } from "./ask-context";
+import { t, quantity } from "./i18n";
+import { hint } from "./help";
+import {
+  LocationField,
+  VolumeLocation,
+  locationsChanged,
+  locationMove,
+  useLocations,
+} from "./locations";
+import { Description, SeriesSummary } from "./description";
 import { ageGroups, profile, ratings, genres, Guidance } from "./discover";
 import { ShoppingOptions } from "./shopping";
 import { Modal } from "./modal";
@@ -5,6 +16,7 @@ import { TrackingBadge, TrackingControls, useTracking } from "./tracking";
 import { preparePhoto } from "./camera";
 import { useState, useRef, useEffect } from "react";
 import {
+  MapPin,
   Pin,
   ShieldAlert,
   Tags,
@@ -59,21 +71,21 @@ export function Classification({
   return (
     <div className="fields classify">
       <label>
-        Language
+        {t("Language")}
         <select
           value={book.language || ""}
           onChange={(e) => change({ language: e.target.value })}
         >
-          <option value="">Unspecified</option>
+          <option value="">{t("Unspecified")}</option>
           {Object.entries(languages).map(([code, name]) => (
             <option key={code} value={code}>
-              {name}
+              {t(name)}
             </option>
           ))}
         </select>
       </label>
       <label>
-        Type
+        {t("Type")}
         <select
           value={book.kind || "Manga"}
           onChange={(e) => change({ kind: e.target.value })}
@@ -87,7 +99,7 @@ export function Classification({
   );
 }
 // A small calico peeks over the shelf edge.
-export function ShelfKitten() {
+export function ShelfKitten({ onShelf = false }: { onShelf?: boolean }) {
   return (
     <svg className="kitten" viewBox="0 0 74 40" fill="none" aria-hidden="true">
       <g
@@ -96,29 +108,61 @@ export function ShelfKitten() {
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        <path
-          fill="#fff5da"
-          d="M12 30Q8 23 14 15L15 4Q16 1 19 3L29 10Q37 8 44 10L54 3Q57 1 58 5L59 16Q65 23 60 30Z"
-        />
-        <path
-          stroke="none"
-          fill="#eea26a"
-          d="M14 16L16 4Q16 2 19 4L29 11L35 10Q29 19 14 16Z"
-        />
-        <path
-          stroke="none"
-          fill="#70504a"
-          d="M44 11L55 4Q57 3 57 6L58 17Q48 16 44 11Z"
-        />
-        <path stroke="#ff9c8b" strokeWidth="3" d="M20 24h3m26 0h3" />
-        <path d="M24 19q2 4 5 0m14 0q2 4 5 0M33 23q1 4 3-1 2 5 4 1m-5-2h2M4 23l10 1m-9 5 8-2m46-3 10-1m-9 4 8 2" />
-        <path
-          fill="#fff5da"
-          d="M17 31c0-7 12-7 12 0s-12 7-12 0Zm26 0c0-7 12-7 12 0s-12 7-12 0Z"
-        />
-        <path strokeWidth="1.2" d="M21 33v2m4-2v2m22-2v2m4-2v2" />
+        <g className="kitten-head">
+          <path
+            fill="#fff5da"
+            d="M12 30Q8 23 14 15L15 4Q16 1 19 3L29 10Q37 8 44 10L54 3Q57 1 58 5L59 16Q65 23 60 30Z"
+          />
+          <path
+            stroke="none"
+            fill="#eea26a"
+            d="M14 16L16 4Q16 2 19 4L29 11L35 10Q29 19 14 16Z"
+          />
+          <path
+            stroke="none"
+            fill="#70504a"
+            d="M44 11L55 4Q57 3 57 6L58 17Q48 16 44 11Z"
+          />
+          <path stroke="#ff9c8b" strokeWidth="3" d="M20 24h3m26 0h3" />
+          <path d="M33 23q1 4 3-1 2 5 4 1m-5-2h2M4 23l10 1m-9 5 8-2m46-3 10-1m-9 4 8 2" />
+          <path className="kitten-lids" d="M24 19q2 4 5 0m14 0q2 4 5 0" />
+          {onShelf && (
+            <g className="kitten-eyes" fill="#432820" stroke="none" opacity="0">
+              <ellipse cx="26.5" cy="19" rx="2.6" ry="3.3" />
+              <ellipse cx="45.5" cy="19" rx="2.6" ry="3.3" />
+              <circle cx="25.7" cy="17.8" r="1" fill="white" />
+              <circle cx="44.7" cy="17.8" r="1" fill="white" />
+            </g>
+          )}
+        </g>
+        <path fill="#fff5da" d="M17 31c0-7 12-7 12 0s-12 7-12 0Z" />
+        <path strokeWidth="1.2" d="M21 33v2m4-2v2" />
+        <g className="kitten-paw">
+          <path fill="#fff5da" d="M43 31c0-7 12-7 12 0s-12 7-12 0Z" />
+          <path className="kitten-toes" strokeWidth="1.2" d="M47 33v2m4-2v2" />
+          {onShelf && (
+            <g className="kitten-pads" stroke="none" fill="#fa8a8b" opacity="0">
+              <ellipse cx="49" cy="32.4" rx="2.5" ry="1.8" />
+              <circle cx="46.4" cy="30" r="1" />
+              <circle cx="49" cy="29" r="1" />
+              <circle cx="51.6" cy="30" r="1" />
+            </g>
+          )}
+        </g>
       </g>
-      <path fill="#f3a75c" d="M67 5q0 7 6 7-6 0-6 7 0-7-6-7 6 0 6-7Z" />
+      <path
+        className="kitten-star"
+        fill="#f3a75c"
+        d="M67 5q0 7 6 7-6 0-6 7 0-7-6-7 6 0 6-7Z"
+      />
+      {onShelf && (
+        <path
+          className="kitten-heart"
+          opacity="0"
+          fill="#ff798b"
+          d="M5 14C3 12-3 8 0 5Q2 3 5 6Q8 3 10 5C13 8 7 12 5 14Z"
+        />
+      )}
     </svg>
   );
 }
@@ -244,14 +288,14 @@ function IconChoices<T extends string>({
   change: (v: T) => void;
 }) {
   return (
-    <div className="choices" role="group" aria-label={name}>
+    <div className="choices" role="group" aria-label={t(name)}>
       <span className="choice-caption">
-        {name} <b>{options[value]}</b>
+        {t(name)} <b>{t(options[value])}</b>
       </span>
       <div className="icon-strip">
         {(Object.keys(options) as T[]).map((key) => {
           const Icon: LucideIcon = icons[key];
-          const label = name + " " + options[key];
+          const label = t(name) + " " + t(options[key]);
           return (
             <button
               key={key}
@@ -262,7 +306,7 @@ function IconChoices<T extends string>({
               onClick={() => change(key)}
             >
               <Icon />
-              <span>{options[key]}</span>
+              <span>{t(options[key])}</span>
             </button>
           );
         })}
@@ -280,7 +324,7 @@ function CardScale({
   const index = sizes.indexOf(size);
   return (
     <div className="cover-scale" role="group" aria-label="Card sizes">
-      <span>Card size</span>
+      <span>{t("Card size")}</span>
       <button
         aria-label="Smaller cards"
         title="Smaller cards"
@@ -290,7 +334,7 @@ function CardScale({
         <Minus />
       </button>
       <input
-        aria-label="Card size"
+        aria-label={t("Card size")}
         type="range"
         min="0"
         max={sizes.length - 1}
@@ -361,7 +405,6 @@ export function Collections({
   pinning,
   ...props
 }: Props & { pinning: ReturnType<typeof useShelfPins> }) {
-  const [expandedSeries, setExpandedSeries] = useState<string>();
   const [size, setSize] = usePreference("shelf-size", cardSizes, "medium");
   const [by, setBy] = usePreference("groupBy", groupNames, "kind");
   const [order, setOrder] = usePreference("shelf-sort", sortNames, "title");
@@ -444,8 +487,8 @@ export function Collections({
             <button
               type="button"
               key={key}
-              aria-label={layouts[key]}
-              title={layouts[key]}
+              aria-label={t(layouts[key])}
+              title={t(layouts[key])}
               aria-pressed={layout === key}
               onClick={() => setLayout(key)}
             >
@@ -486,8 +529,6 @@ export function Collections({
                 }),
             )}
             actions={props}
-            expandedSeries={expandedSeries}
-            setExpandedSeries={setExpandedSeries}
             dense={size === "tiny" || size === "small"}
           />
         ))}
@@ -502,12 +543,8 @@ function ShelfSection({
   layout,
   first,
   actions,
-  expandedSeries,
-  setExpandedSeries,
 }: {
   pin?: { pinned: boolean; saving: boolean; change: (pinned: boolean) => void };
-  expandedSeries?: string;
-  setExpandedSeries: (key?: string) => void;
   name: string;
   groups: Collection[];
   dense: boolean;
@@ -525,8 +562,8 @@ function ShelfSection({
           <ChevronDown />
           <strong>{name}</strong>
           <span>
-            {groups.length} series · {count}{" "}
-            {count === 1 ? "volume" : "volumes"}
+            {quantity(groups.length, "{count} series", "{count} series")} ·{" "}
+            {quantity(count, "{count} volume", "{count} volumes")}
           </span>
         </button>
         {pin && (
@@ -542,27 +579,18 @@ function ShelfSection({
             <Pin aria-hidden="true" />
           </button>
         )}
-        <span className="shelf-rule">{first && <ShelfKitten />}</span>
+        <span className="shelf-rule">{first && <ShelfKitten onShelf />}</span>
       </h3>
       <div className="series-grid" hidden={closed}>
         {groups.map((g) => (
-          <Series
-            dense={dense}
-            key={series(g.first)}
-            {...actions}
-            group={g}
-            expanded={expandedSeries === series(g.first)}
-            toggle={(open) =>
-              setExpandedSeries(open ? series(g.first) : undefined)
-            }
-          />
+          <Series dense={dense} key={series(g.first)} {...actions} group={g} />
         ))}
       </div>
     </section>
   );
 }
 function date(value: string) {
-  return new Date(value + "T12:00:00Z").toLocaleDateString(undefined, {
+  return new Date(value + "T12:00:00Z").toLocaleDateString(document.documentElement.lang, {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -591,7 +619,9 @@ export function VolumeDetails({
   );
   return (
     <Modal
-      title={book.volume ? "Volume " + book.volume : standaloneLabel(book)}
+      title={
+        book.volume ? t("Volume") + " " + book.volume : t(standaloneLabel(book))
+      }
       close={close}
       wide
     >
@@ -601,7 +631,7 @@ export function VolumeDetails({
           <h3>{book.title}</h3>
           <p>
             {[
-              languages[book.language || ""],
+              t(languages[book.language || ""] || ""),
               book.kind,
               book.binding,
               book.label,
@@ -613,15 +643,15 @@ export function VolumeDetails({
           <dl>
             {(book.edition || book.inferred) && (
               <>
-                <dt>Edition</dt>
+                <dt>{t("Edition")}</dt>
                 <dd>{book.edition || book.inferred}</dd>
               </>
             )}
-            <dt>{!book.isbn && entry?.isbn ? "Catalog ISBN" : "ISBN-13"}</dt>
-            <dd>{book.isbn || entry?.isbn || "Not recorded"}</dd>
+            <dt>{!book.isbn && entry?.isbn ? t("Catalog ISBN") : "ISBN-13"}</dt>
+            <dd>{book.isbn || entry?.isbn || t("Not recorded")}</dd>
             {entry?.date && (
               <>
-                <dt>Release date</dt>
+                <dt>{t("Release date")}</dt>
                 <dd>
                   <a href={entry.url} target="_blank" rel="noreferrer">
                     {date(entry.date)}
@@ -633,6 +663,9 @@ export function VolumeDetails({
           </dl>
         </div>
       </div>
+      <AskButton book={book} volume />
+      <Description key={"description-"+book.id} book={book} release={entry} />
+      {book.id && <VolumeLocation key={book.id} book={book} />}
       {book.id && <TrackingControls id={book.id} tracking={tracking} />}
       <div className="volume-nav">
         {items.length > 1 && (
@@ -666,7 +699,7 @@ export function VolumeDetails({
           }}
         >
           <PencilLine />
-          Edit volume
+          {t("Edit volume")}
         </button>
       </div>
     </Modal>
@@ -675,8 +708,6 @@ export function VolumeDetails({
 
 function Series({
   dense,
-  expanded,
-  toggle,
   group: g,
   recommend,
   region,
@@ -687,46 +718,57 @@ function Series({
 }: Props & {
   group: Collection;
   dense: boolean;
-  expanded: boolean;
-  toggle: (open: boolean) => void;
 }) {
   const [confirmPrevious, setConfirmPrevious] = useState("");
   const [selectedVolume, selectVolume] = useState<number>();
   const { first, items, missing, report, possibleGaps, released, upcoming } = g;
 
-  const button = useRef<HTMLButtonElement>(null);
+  const [seriesOpen, setSeriesOpen] = useState(false);
   const inventory = useRef<HTMLDivElement>(null);
   const [detailId, setDetailId] = useState<number>();
-  const tracking = useTracking(expanded);
+
+  const [draft, setDraft] = useState<Book>();
+  const places = useLocations(seriesOpen);
+  const [destination, setDestination] = useState<string>();
+  const [snapshot, setSnapshot] = useState<typeof places.locations>();
+  function startOrganizing() {
+    setDestination(undefined);
+    setSnapshot(places.locations);
+    setDraft(first);
+    places.retry();
+  }
+  useEffect(() => {
+    if (draft && destination === undefined) setSnapshot(places.locations);
+  }, [places.locations, draft, destination]);
   const detailIndex =
     detailId === undefined ? -1 : items.findIndex((b) => b.id === detailId);
+  const tracking = useTracking(seriesOpen || detailIndex >= 0);
   function openVolume(book: Book) {
-    toggle(true);
     setConfirm(undefined);
     setDetailId(book.id);
   }
   function showAll() {
-    toggle(true);
+    setSeriesOpen(true);
     requestAnimationFrame(() => {
       const firstCover =
         inventory.current?.querySelector<HTMLButtonElement>(".volume-cover");
-      firstCover?.focus({ preventScroll: true });
-      inventory.current?.scrollIntoView({ block: "start" });
+      firstCover?.focus();
     });
   }
-  const [draft, setDraft] = useState<Book>();
   const [confirm, setConfirm] = useState<number>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
-  useEffect(() => {
-    if (expanded) return;
+  function closeSeries() {
+    setSeriesOpen(false);
+    setSnapshot(undefined);
+    setDestination(undefined);
     setConfirmPrevious("");
     setConfirm(undefined);
     setDraft(undefined);
     setError("");
     selectVolume(undefined);
     setDetailId(undefined);
-  }, [expanded]);
+  }
   const language = languages[first.language || ""];
   const prefix = "books/" + first.id;
   const release = (b: Book) =>
@@ -804,104 +846,96 @@ function Series({
   const oneShot = items.every((b) => !b.volume);
   const owned = oneShot
     ? standaloneLabel(first)
-    : items.length + (items.length === 1 ? " volume" : " volumes");
+    : quantity(items.length, "{count} volume", "{count} volumes");
   const last = released.at(-1);
   const subtitle = missing.length
-    ? "Missing · " +
+    ? t("Missing") +
+      " · " +
       (omnibus
         ? missing.map(releaseVolume).join(", ")
         : ranges(missing.map((v) => v.number)))
     : possibleGaps.length
-      ? "Possible gaps · " + ranges(possibleGaps)
+      ? t("Possible gaps") + " · " + ranges(possibleGaps)
       : report && !report.partial && released.length
-        ? "Up to date"
+        ? t("Up to date")
         : report?.partial
-          ? "Partial catalog"
+          ? t("Partial catalog")
           : "";
-  return (
-    <article className={"collection-card" + (expanded ? " expanded" : "")}>
-      <div
-        className="series"
-        data-tone={[...first.title.toLowerCase()].reduce(
-          (hash, c) => (hash * 31 + c.charCodeAt(0)) % 5,
-          0,
-        )}
-      >
-        <button
-          className="series-toggle"
-          ref={button}
-          type="button"
-          aria-label={[
-            first.title,
-            language,
-            first.edition,
-            owned,
-            subtitle,
-            guide.mature && guide.rating,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-          aria-expanded={expanded}
-          onClick={() => {
-            toggle(!expanded);
-            // Keep the tapped row in reach when a card grows to full width.
-            requestAnimationFrame(() => {
-              const el = button.current?.parentElement;
-              if (!el) return;
-              const rect = el.getBoundingClientRect();
-              if (
-                rect.top < 0 ||
-                rect.bottom + (!expanded ? 130 : 0) > window.innerHeight
-              )
-                el.scrollIntoView({ block: "start" });
-            });
-          }}
-        />
-        <Cover book={latest} release={release(latest)} />
-        <div className="series-info">
-          <strong className="book-name" title={first.title}>
-            {first.title}
-          </strong>
-          <span className="tags">
-            <span>{language || "Set language"}</span>
-            <span className="gallery-count">{owned}</span>
-            {first.label && <span className="shelf-tag">{first.label}</span>}
-          </span>
+  const tone = [...first.title.toLowerCase()].reduce(
+    (hash, c) => (hash * 31 + c.charCodeAt(0)) % 5,
+    0,
+  );
+  const info = (
+    <>
+      <span className="tags">
+        <span>{language ? t(language) : t("Set language")}</span>
+        <span className="gallery-count">{owned}</span>
+        {first.label && <span className="shelf-tag">{first.label}</span>}
+      </span>
 
-          <span className="imprint">
-            <span className="imprint-name">{first.edition}</span>
-            <span className="owned-count">{owned}</span>
-          </span>
-          {guide.mature && (
-            <span className="adult-badge">
-              <ShieldAlert />
-              {guide.rating}
-            </span>
-          )}
-          {!oneShot && (
-            <Spines
-              items={items.map((b) => b.volume)}
-              open={(i) => openVolume(items[i])}
-              showAll={showAll}
-              gaps={possibleGaps.concat(missing.map((v) => v.number))}
-            />
-          )}
-          {subtitle && (
-            <span
-              className={
-                missing.length
-                  ? "missing"
-                  : possibleGaps.length
-                    ? "estimated"
-                    : "complete"
-              }
-            >
-              {subtitle}
-            </span>
-          )}
+      <span className="imprint">
+        <span className="imprint-name">{first.edition}</span>
+        <span className="owned-count">{owned}</span>
+      </span>
+      {guide.mature && (
+        <span className="adult-badge">
+          <ShieldAlert />
+          {guide.rating}
+        </span>
+      )}
+      {!oneShot && (
+        <Spines
+          items={items.map((b) => b.volume)}
+          open={(i) => openVolume(items[i])}
+          showAll={showAll}
+          gaps={possibleGaps.concat(missing.map((v) => v.number))}
+        />
+      )}
+      {subtitle && (
+        <span
+          className={
+            missing.length
+              ? "missing"
+              : possibleGaps.length
+                ? "estimated"
+                : "complete"
+          }
+        >
+          {subtitle}
+        </span>
+      )}
+    </>
+  );
+  return (
+    <>
+      <article className="collection-card">
+        <div className="series" data-tone={tone}>
+          <button
+            className="series-toggle"
+            type="button"
+            aria-label={[
+              first.title,
+              language,
+              first.edition,
+              owned,
+              subtitle,
+              guide.mature && guide.rating,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            aria-haspopup="dialog"
+            onClick={() => setSeriesOpen(true)}
+          />
+          <Cover book={latest} release={release(latest)} />
+          <div className="series-info">
+            <strong className="book-name" title={first.title}>
+              {first.title}
+            </strong>
+            {info}
+          </div>
+          <ChevronRight className="fold" />
         </div>
-        <ChevronDown className="fold" />
-      </div>
+      </article>
       {detailIndex >= 0 && (
         <VolumeDetails
           tracking={tracking}
@@ -912,405 +946,466 @@ function Series({
           edit={edit}
         />
       )}
-      {expanded && (
-        <div className="series-body" ref={inventory}>
-          <div className="shelf-toolbar">
-            <h4>
-              Owned <span>{items.length}</span>
-            </h4>
-            <button onClick={() => recommend(first)}>
-              <Sparkles />
-              More like this
-            </button>
-            <button
-              disabled={!!busy}
-              onClick={() => setDraft(draft ? undefined : first)}
-            >
-              <FolderPen />
-              Organize
-            </button>
-            {!oneShot && (
+      {seriesOpen && (
+        <Modal
+          title={first.title}
+          close={closeSeries}
+          className="series-dialog"
+        >
+          <div className="series-body" ref={inventory}>
+            <div className="series-overview" data-tone={tone}>
+              <Cover book={latest} release={release(latest)} />
+              <div className="series-info">{info}</div>
+              <div className="series-context">
+                <Guidance book={first} />
+                <SeriesSummary book={first} release={release(first)} />
+              </div>
+            </div>
+            <div className="shelf-toolbar">
+              <h4>
+                {t("Owned")} <span>{items.length}</span>
+              </h4>
+              <AskButton book={first} />
               <button
-                className="check-catalog"
+                {...hint("More like this")}
+                onClick={() => recommend(first)}
+              >
+                <Sparkles />
+                {t("More like this")}
+              </button>
+              <button
                 disabled={!!busy}
+                {...hint("Organize")}
                 onClick={() =>
-                  language
-                    ? run("Checking releases…", async () => {
-                        await api(prefix + "/check", { method: "POST" });
-                      })
-                    : setDraft(first)
+                  draft ? setDraft(undefined) : startOrganizing()
                 }
               >
-                <RefreshCw />
-                {busy || (language ? "Check releases" : "Set language")}
+                <FolderPen />
+                {t("Organize")}
               </button>
-            )}
-          </div>
-          <Guidance book={first} />
-          {draft && (
-            <form
-              className="organize"
-              onSubmit={(e) => {
-                e.preventDefault();
-                run("Saving…", async () => {
-                  await api(prefix + "/collection", {
-                    method: "PUT",
-                    body: JSON.stringify({
-                      label: draft.label,
-                      genre: draft.genre || "",
-                      rating: draft.rating || "",
-                      kind: draft.kind,
-                      language: draft.language,
-                    }),
+              {!oneShot && (
+                <button
+                  className="check-catalog"
+                  {...hint("Check releases")}
+                  disabled={!!busy}
+                  onClick={() =>
+                    language
+                      ? run("Checking releases…", async () => {
+                          await api(prefix + "/check", { method: "POST" });
+                        })
+                      : startOrganizing()
+                  }
+                >
+                  <RefreshCw />
+                  {t(busy || (language ? "Check releases" : "Set language"))}
+                </button>
+              )}
+            </div>
+            {draft && (
+              <form
+                className="organize"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  run("Saving…", async () => {
+                    await api(prefix + "/collection", {
+                      method: "PUT",
+                      body: JSON.stringify({
+                        move:
+                          destination !== undefined && snapshot
+                            ? locationMove(items, snapshot, destination)
+                            : undefined,
+                        label: draft.label,
+                        genre: draft.genre || "",
+                        rating: draft.rating || "",
+                        kind: draft.kind,
+                        language: draft.language,
+                      }),
+                    });
+                    setDraft(undefined);
+                    locationsChanged();
+                    notify(t("Collection updated"));
                   });
-                  setDraft(undefined);
-                  notify("Collection updated");
-                });
-              }}
-            >
-              <Classification
-                book={draft}
-                change={(patch) => setDraft({ ...draft, ...patch })}
-              />
-              <label className="field">
-                Custom shelf
-                <input
-                  list="shelf-names"
-                  maxLength={60}
-                  placeholder="Fantasy, favorites…"
-                  value={draft.label || ""}
-                  onChange={(e) =>
-                    setDraft({ ...draft, label: e.target.value })
-                  }
+                }}
+              >
+                <LocationField
+                  items={items}
+                  draft={destination}
+                  change={setDestination}
+                  disabled={!!busy}
+                  places={{ ...places, locations: snapshot }}
                 />
-              </label>
-              <label className="field">
-                Genre
-                <input
-                  list="genre-names"
-                  maxLength={48}
-                  placeholder={
-                    "Auto · " + profile({ ...draft, genre: "" }).genre
-                  }
-                  value={draft.genre || ""}
-                  onChange={(e) =>
-                    setDraft({ ...draft, genre: e.target.value })
-                  }
+                <Classification
+                  book={draft}
+                  change={(patch) => setDraft({ ...draft, ...patch })}
                 />
-              </label>
-              <label className="field">
-                Age rating
-                <select
-                  value={draft.rating || ""}
-                  onChange={(e) =>
-                    setDraft({ ...draft, rating: e.target.value })
-                  }
-                >
-                  <option value="">
-                    Auto · {profile({ ...draft, rating: "" }).rating}
-                  </option>
-                  {ratings.map((r) => (
-                    <option key={r}>{r}</option>
-                  ))}
-                </select>
-              </label>
-              <button disabled={!!busy} className="primary">
-                Apply to {owned}
-              </button>
-            </form>
-          )}
-          {error && <p role="alert">{error}</p>}
-          <div
-            className={items.length <= 3 ? "inventory compact" : "inventory"}
-          >
-            <div className="book-wall">
-              {items.map((b) => (
-                <div
-                  key={b.id}
-                  className={
-                    "owned-book" +
-                    (dense && selectedVolume === b.id ? " volume-focus" : "")
-                  }
-                >
-                  <button
-                    className="volume-cover"
-                    type="button"
-                    aria-label={
-                      b.volume
-                        ? "View volume " + b.volume + " details"
-                        : "View " +
-                          standaloneLabel(b).toLowerCase() +
-                          " details"
+                <label className="field">
+                  {t("Custom shelf")}
+                  <input
+                    {...hint("Custom shelf")}
+                    list="shelf-names"
+                    maxLength={60}
+                    placeholder={t("Fantasy, favorites…")}
+                    value={draft.label || ""}
+                    onChange={(e) =>
+                      setDraft({ ...draft, label: e.target.value })
                     }
-                    aria-haspopup="dialog"
-                    onClick={() => openVolume(b)}
+                  />
+                </label>
+                <label className="field">
+                  {t("Genre")}
+                  <input
+                    list="genre-names"
+                    maxLength={48}
+                    placeholder={
+                      "Auto · " + profile({ ...draft, genre: "" }).genre
+                    }
+                    value={draft.genre || ""}
+                    onChange={(e) =>
+                      setDraft({ ...draft, genre: e.target.value })
+                    }
+                  />
+                </label>
+                <label className="field">
+                  {t("Age rating")}
+                  <select
+                    value={draft.rating || ""}
+                    onChange={(e) =>
+                      setDraft({ ...draft, rating: e.target.value })
+                    }
                   >
-                    <Cover book={b} release={release(b)} />
-                  </button>
-                  {b.id && (
-                    <TrackingBadge entry={tracking.entries?.get(b.id)} />
-                  )}
-                  {b.lookupIssue && (
-                    <span className="cover-miss">Cover unavailable</span>
-                  )}
-                  {dense && (
+                    <option value="">
+                      Auto · {t(profile({ ...draft, rating: "" }).rating)}
+                    </option>
+                    {ratings.map((r) => (
+                      <option key={r} value={r}>{t(r)}</option>
+                    ))}
+                  </select>
+                </label>
+                <button disabled={!!busy} className="primary">
+                  {t("Apply to {books}", { books: owned })}
+                </button>
+              </form>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <div
+              className={items.length <= 3 ? "inventory compact" : "inventory"}
+            >
+              <div className="book-wall">
+                {items.map((b) => (
+                  <div
+                    key={b.id}
+                    className={
+                      "owned-book" +
+                      (dense && selectedVolume === b.id ? " volume-focus" : "")
+                    }
+                  >
                     <button
+                      className="volume-cover"
                       type="button"
-                      className="volume-toggle"
                       aria-label={
                         b.volume
-                          ? "Volume " + b.volume + " options"
-                          : standaloneLabel(b) + " options"
+                          ? "View volume " + b.volume + " details"
+                          : "View " +
+                            standaloneLabel(b).toLowerCase() +
+                            " details"
                       }
-                      aria-expanded={selectedVolume === b.id}
-                      onClick={() => {
-                        selectVolume(
-                          selectedVolume === b.id ? undefined : b.id,
-                        );
-                        setConfirm(undefined);
-                      }}
+                      aria-haspopup="dialog"
+                      onClick={() => openVolume(b)}
                     >
-                      <span>
-                        {b.volume ? "Vol. " + b.volume : standaloneLabel(b)}{" "}
-                        <ChevronDown />
-                      </span>
+                      <Cover book={b} release={release(b)} />
                     </button>
-                  )}
-                  {(!dense || selectedVolume === b.id) && (
-                    <>
-                      <div>
-                        {!dense && (
-                          <strong>
-                            {b.volume ? "Vol. " + b.volume : standaloneLabel(b)}
-                          </strong>
-                        )}
-                        <small>{b.isbn || release(b)?.isbn || "No ISBN"}</small>
-                      </div>
-                      <div className="book-actions">
-                        {confirm === b.id ? (
-                          <>
-                            <button
-                              disabled={!!busy}
-                              onClick={() => setConfirm(undefined)}
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              className="primary"
-                              disabled={!!busy}
-                              onClick={() =>
-                                run("Removing…", async () => {
-                                  await api("books/" + b.id, {
-                                    method: "DELETE",
-                                  });
-                                  setConfirm(undefined);
-                                  notify("Volume removed");
-                                })
-                              }
-                            >
-                              Remove
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <label
-                              className="cover-picker"
-                              title="Choose cover photo"
-                            >
-                              <ImagePlus />
-                              <input
-                                type="file"
-                                accept="image/*"
-                                aria-label={
-                                  b.volume
-                                    ? "Choose cover for volume " + b.volume
-                                    : "Choose cover for " +
-                                      standaloneLabel(b).toLowerCase()
-                                }
-                                disabled={!!busy}
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0];
-                                  e.target.value = "";
-                                  if (file)
-                                    run("Saving photo…", async () => {
-                                      const body = await preparePhoto(
-                                        file,
-                                        720,
-                                      );
-                                      await api("books/" + b.id + "/cover", {
-                                        method: "PUT",
-                                        body,
-                                      });
-                                      notify("Cover updated");
-                                    });
-                                }}
-                              />
-                            </label>
-                            <button
-                              aria-label={
-                                b.volume
-                                  ? "Edit volume " + b.volume
-                                  : "Edit " + standaloneLabel(b).toLowerCase()
-                              }
-                              onClick={() => edit(b)}
-                            >
-                              <PencilLine />
-                            </button>
-                            <button
-                              aria-label={
-                                b.volume
-                                  ? "Remove volume " + b.volume
-                                  : "Remove " + standaloneLabel(b).toLowerCase()
-                              }
-                              onClick={() => setConfirm(b.id)}
-                            >
-                              <Trash2 />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                      {b.cover ? (
-                        <button
-                          className="link"
-                          disabled={!!busy}
-                          onClick={() =>
-                            run("Restoring…", async () => {
-                              await api("books/" + b.id + "/cover", {
-                                method: "DELETE",
-                              });
-                            })
-                          }
-                        >
-                          Reset cover
-                        </button>
-                      ) : null}
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-            {!oneShot && (
-              <div className="releases">
-                <h4>{language ? language + " releases" : "Release dates"}</h4>
-                {report?.url.includes("elfen-lied-omnibus") && (
-                  <p>Counting the Dark Horse omnibus edition.</p>
-                )}
-                {report ? (
-                  <>
-                    <p>
-                      <a target="_blank" rel="noreferrer" href={report.url}>
-                        {report.source}
-                        <ArrowUpRight />
-                      </a>{" "}
-                      · Checked {date(report.checked)}
-                      {report.partial ? " · Partial catalog" : ""}
-                    </p>
-                    {report.alias && (
-                      <p>
-                        AI-assisted match · Verified as {report.alias.title} ·{" "}
-                        {report.alias.edition}
-                      </p>
-                    )}
-                    {last && (
-                      <p>
-                        Latest verified volume{" "}
-                        <a href={last.url} target="_blank" rel="noreferrer">
-                          {releaseVolume(last)}
-                        </a>{" "}
-                        {last.date && " · " + date(last.date)}
-                      </p>
-                    )}
-                    {missing.length > 0 ? (
-                      <>
-                        <h5>Released and missing · {missing.length}</h5>
-                        <div className="wanted">
-                          {missing.map((v) => (
-                            <button
-                              key={releaseVolume(v)}
-                              title={
-                                "Add volume " +
-                                releaseVolume(v) +
-                                (v.date ? " · " + date(v.date) : "")
-                              }
-                              aria-label={"Add volume " + releaseVolume(v)}
-                              onClick={() => add(fromRelease(v.number, v.isbn))}
-                            >
-                              <Plus />
-                              {releaseVolume(v)}
-                            </button>
-                          ))}
-                        </div>
-                      </>
-                    ) : (
-                      <p>No missing volumes among the verified releases.</p>
-                    )}
-                    <ShoppingOptions group={g} region={region} />
-                    {upcoming.map((v) => (
-                      <p key={releaseVolume(v)}>
-                        Upcoming ·{" "}
-                        <a target="_blank" rel="noreferrer" href={v.url}>
-                          Vol. {releaseVolume(v)}
-                        </a>{" "}
-                        · {date(v.date)}
-                      </p>
-                    ))}
-                  </>
-                ) : (
-                  <p>
-                    {language
-                      ? "Releases are checked automatically. You can also check this edition now."
-                      : "Choose the language printed in these books to check releases."}
-                  </p>
-                )}
-                {previous.length > 0 && (
-                  <div className="previous">
-                    {confirmPrevious === previousRange ? (
-                      <>
-                        <p>
-                          Mark {previous.length === 1 ? "volume" : "volumes"}{" "}
-                          <strong>{previousRange}</strong> as owned in this
-                          edition?
-                          {possibleGaps.length > 0 &&
-                            " Unverified numbers will be added without an ISBN."}
-                        </p>
-                        <div className="wanted">
-                          <button
-                            disabled={!!busy}
-                            onClick={() => setConfirmPrevious("")}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            disabled={!!busy}
-                            className="primary"
-                            onClick={() => run("Adding volumes…", addPrevious)}
-                          >
-                            Add {previous.length}{" "}
-                            {previous.length === 1 ? "volume" : "volumes"}
-                          </button>
-                        </div>
-                      </>
-                    ) : (
+                    {b.id && places.locations && (
                       <button
-                        disabled={!!busy}
-                        onClick={() => setConfirmPrevious(previousRange)}
+                        type="button"
+                        className="locate-copy"
+                        {...hint("Physical location")}
+                        onClick={() => {
+  openVolume(b);
+  requestAnimationFrame(()=>document.querySelector<HTMLInputElement>("dialog[open] .volume-location input")?.focus());
+}}
                       >
-                        <BookCopy /> Add all previous ·{" "}
-                        {previousRange.length > 22
-                          ? previous.length + " volumes"
-                          : previousRange}
+                        <MapPin />
+                        <span>
+                          {places.locations[b.id] || t("Assign location")}
+                        </span>
                       </button>
                     )}
+                    {b.id && (
+                      <TrackingBadge entry={tracking.entries?.get(b.id)} />
+                    )}
+                    {b.lookupIssue && (
+                      <span className="cover-miss">Cover unavailable</span>
+                    )}
+                    {dense && (
+                      <button
+                        type="button"
+                        className="volume-toggle"
+                        aria-label={
+                          b.volume
+                            ? "Volume " + b.volume + " options"
+                            : standaloneLabel(b) + " options"
+                        }
+                        aria-expanded={selectedVolume === b.id}
+                        onClick={() => {
+                          selectVolume(
+                            selectedVolume === b.id ? undefined : b.id,
+                          );
+                          setConfirm(undefined);
+                        }}
+                      >
+                        <span>
+                          {b.volume ? "Vol. " + b.volume : standaloneLabel(b)}{" "}
+                          <ChevronDown />
+                        </span>
+                      </button>
+                    )}
+                    {(!dense || selectedVolume === b.id) && (
+                      <>
+                        <div>
+                          {!dense && (
+                            <strong>
+                              {b.volume
+                                ? "Vol. " + b.volume
+                                : standaloneLabel(b)}
+                            </strong>
+                          )}
+                          <small>
+                            {b.isbn || release(b)?.isbn || t("No ISBN")}
+                          </small>
+                        </div>
+                        <div className="book-actions">
+                          {confirm === b.id ? (
+                            <>
+                              <button
+                                disabled={!!busy}
+                                onClick={() => setConfirm(undefined)}
+                              >
+                                {t("Cancel")}
+                              </button>
+                              <button
+                                className="primary"
+                                disabled={!!busy}
+                                onClick={() =>
+                                  run("Removing…", async () => {
+                                    await api("books/" + b.id, {
+                                      method: "DELETE",
+                                    });
+                                    setConfirm(undefined);
+                                    notify("Volume removed");
+                                  })
+                                }
+                              >
+                                {t("Remove")}
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <label
+                                className="cover-picker"
+                                title="Choose cover photo"
+                              >
+                                <ImagePlus />
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  aria-label={
+                                    b.volume
+                                      ? "Choose cover for volume " + b.volume
+                                      : "Choose cover for " +
+                                        standaloneLabel(b).toLowerCase()
+                                  }
+                                  disabled={!!busy}
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    e.target.value = "";
+                                    if (file)
+                                      run("Saving photo…", async () => {
+                                        const body = await preparePhoto(
+                                          file,
+                                          720,
+                                        );
+                                        await api("books/" + b.id + "/cover", {
+                                          method: "PUT",
+                                          body,
+                                        });
+                                        notify("Cover updated");
+                                      });
+                                  }}
+                                />
+                              </label>
+                              <button
+                                aria-label={
+                                  b.volume
+                                    ? "Edit volume " + b.volume
+                                    : "Edit " + standaloneLabel(b).toLowerCase()
+                                }
+                                onClick={() => edit(b)}
+                              >
+                                <PencilLine />
+                              </button>
+                              <button
+                                aria-label={
+                                  b.volume
+                                    ? "Remove volume " + b.volume
+                                    : "Remove " +
+                                      standaloneLabel(b).toLowerCase()
+                                }
+                                onClick={() => setConfirm(b.id)}
+                              >
+                                <Trash2 />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                        {b.cover ? (
+                          <button
+                            className="link"
+                            disabled={!!busy}
+                            onClick={() =>
+                              run("Restoring…", async () => {
+                                await api("books/" + b.id + "/cover", {
+                                  method: "DELETE",
+                                });
+                              })
+                            }
+                          >
+                            Reset cover
+                          </button>
+                        ) : null}
+                      </>
+                    )}
                   </div>
-                )}
-                {possibleGaps.length > 0 && (
-                  <p>Unverified gaps · {ranges(possibleGaps)}</p>
-                )}
+                ))}
               </div>
-            )}
+              {!oneShot && (
+                <div className="releases">
+                  <h4>{language ? t("{language} releases",{language:t(language)}) : t("Release dates")}</h4>
+                  {report?.url.includes("elfen-lied-omnibus") && (
+                    <p>Counting the Dark Horse omnibus edition.</p>
+                  )}
+                  {report ? (
+                    <>
+                      <p>
+                        <a target="_blank" rel="noreferrer" href={report.url}>
+                          {report.source}
+                          <ArrowUpRight />
+                        </a>{" "}
+                        · {t("Checked")} {date(report.checked)}
+                        {report.partial ? " · Partial catalog" : ""}
+                      </p>
+                      {report.alias && (
+                        <p>
+                          AI-assisted match · Verified as {report.alias.title} ·{" "}
+                          {report.alias.edition}
+                        </p>
+                      )}
+                      {last && (
+                        <p>
+                          {t("Latest verified volume")}{" "}
+                          <a href={last.url} target="_blank" rel="noreferrer">
+                            {releaseVolume(last)}
+                          </a>{" "}
+                          {last.date && " · " + date(last.date)}
+                        </p>
+                      )}
+                      {missing.length > 0 ? (
+                        <>
+                          <h5>
+                            {t("Released and missing")} · {missing.length}
+                          </h5>
+                          <div className="wanted">
+                            {missing.map((v) => (
+                              <button
+                                key={releaseVolume(v)}
+                                title={
+                                  "Add volume " +
+                                  releaseVolume(v) +
+                                  (v.date ? " · " + date(v.date) : "")
+                                }
+                                aria-label={"Add volume " + releaseVolume(v)}
+                                onClick={() =>
+                                  add(fromRelease(v.number, v.isbn))
+                                }
+                              >
+                                <Plus />
+                                {releaseVolume(v)}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      ) : (
+                        <p>{t("No missing volumes among the verified releases.")}</p>
+                      )}
+                      <ShoppingOptions group={g} region={region} />
+                      {upcoming.map((v) => (
+                        <p key={releaseVolume(v)}>
+                          {t("Upcoming")} ·{" "}
+                          <a target="_blank" rel="noreferrer" href={v.url}>
+                            Vol. {releaseVolume(v)}
+                          </a>{" "}
+                          · {date(v.date)}
+                        </p>
+                      ))}
+                    </>
+                  ) : (
+                    <p>
+                      {language
+                        ? t("Releases are checked automatically. You can also check this edition now.")
+                        : t("Choose the language printed in these books to check releases.")}
+                    </p>
+                  )}
+                  {previous.length > 0 && (
+                    <div className="previous">
+                      {confirmPrevious === previousRange ? (
+                        <>
+                          <p>
+                            Mark {previous.length === 1 ? "volume" : "volumes"}{" "}
+                            <strong>{previousRange}</strong> as owned in this
+                            edition?
+                            {possibleGaps.length > 0 &&
+                              " Unverified numbers will be added without an ISBN."}
+                          </p>
+                          <div className="wanted">
+                            <button
+                              disabled={!!busy}
+                              onClick={() => setConfirmPrevious("")}
+                            >
+                              {t("Cancel")}
+                            </button>
+                            <button
+                              disabled={!!busy}
+                              className="primary"
+                              onClick={() =>
+                                run("Adding volumes…", addPrevious)
+                              }
+                            >
+                              Add {previous.length}{" "}
+                              {previous.length === 1 ? "volume" : "volumes"}
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <button
+                          disabled={!!busy}
+                          onClick={() => setConfirmPrevious(previousRange)}
+                        >
+                          <BookCopy /> Add all previous ·{" "}
+                          {previousRange.length > 22
+                            ? previous.length + " volumes"
+                            : previousRange}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {possibleGaps.length > 0 && (
+                    <p>Unverified gaps · {ranges(possibleGaps)}</p>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        </Modal>
       )}
-    </article>
+    </>
   );
 }

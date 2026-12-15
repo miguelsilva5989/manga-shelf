@@ -36,6 +36,14 @@ test("hosted sign-in, session revocation, password change and logout", async ({
     expect((await request.get("/api/" + path)).status()).toBe(401);
   }
   expect(
+    (
+      await request.post("/api/assistant", {
+        headers: { "X-Shelf": "1" },
+        data: { quick: "get_collection_stats" },
+      })
+    ).status(),
+  ).toBe(401);
+  expect(
     (await request.post("/api/scan", { headers: { "X-Shelf": "1" } })).status(),
   ).toBe(401);
   expect(

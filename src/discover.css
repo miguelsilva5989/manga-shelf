@@ -241,14 +241,14 @@
 .release-copy .adult-text {
   color: light-dark(#a32c30, #ffaf98);
 }
-.gallery .collection-card:not(.expanded) .jacket {
+.gallery .collection-card .jacket {
   container-type: inline-size;
 }
-.gallery .collection-card:not(.expanded) .plain-cover {
+.gallery .collection-card .plain-cover {
   font-size: clamp(10px, 12cqi, 22px);
   padding: 10cqi 7cqi;
 }
-.gallery .collection-card:not(.expanded) .plain-cover b {
+.gallery .collection-card .plain-cover b {
   max-width: 100%;
   text-wrap: balance;
 }

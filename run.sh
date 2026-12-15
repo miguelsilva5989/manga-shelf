@@ -2,6 +2,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 umask 077
+# MCP clients own stdout. Connect only to an existing library.
+if [ "${1:-}" = mcp ]; then
+  if [ -z "${SHELF_DB:-}" ] && [ -f .local/settings ]; then source .local/settings >&2; fi
+  export SHELF_DB="${SHELF_DB:-host=$PWD/.local dbname=postgres sslmode=disable}"
+  exec .local/manga-shelf "$@"
+fi
 if [ -f .local/settings ]; then set -a; source .local/settings; set +a; fi
 mkdir -p .local
 if [ ! -f .local/app-key ]; then openssl rand -base64 32 > .local/app-key; fi

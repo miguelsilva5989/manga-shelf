@@ -1,3 +1,4 @@
+import { quantity, t } from "./i18n";
 import { useState } from "react";
 import {
   CircleAlert,
@@ -52,17 +53,20 @@ export function CoverStatus({
         <span>
           {failed.length > 0 && (
             <strong>
-              {failed.length}{" "}
-              {failed.length === 1 ? "cover needs" : "covers need"} attention
+              {quantity(
+                failed.length,
+                "{count} cover needs attention",
+                "{count} covers need attention",
+              )}
             </strong>
           )}
           {queued > 0 &&
             (failed.length ? " · " : "") +
-              "Finding " +
-              queued +
-              " cover" +
-              (queued === 1 ? "" : "s") +
-              "…"}
+              quantity(
+                queued,
+                "Finding {count} cover…",
+                "Finding {count} covers…",
+              )}
         </span>
         <ChevronDown />
       </summary>
@@ -78,11 +82,11 @@ export function CoverStatus({
               <p>
                 {b.lookupIssue
                   ? explanation(b)
-                  : "Automatic cover lookup queued or in progress."}
+                  : t("Automatic cover lookup queued or in progress.")}
               </p>
               {b.lookupIssue && b.retryAt && (
                 <small>
-                  Next retry{" "}
+                  {t("Next retry")}{" "}
                   {new Date(b.retryAt * 1000).toLocaleString(undefined, {
                     weekday: "short",
                     hour: "numeric",
@@ -95,7 +99,7 @@ export function CoverStatus({
               {b.lookupIssue && (
                 <button disabled={pending} onClick={() => retry(b)}>
                   <RefreshCw />
-                  Retry now
+                  {t("Retry now")}
                 </button>
               )}
               <button onClick={() => edit(b)}>

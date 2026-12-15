@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { StoreLinks } from "./store-links";
 import { profile } from "./discover";
 import { useState } from "react";
@@ -47,7 +48,7 @@ export function StoreSettings({
       }}
     >
       <label className="field">
-        Amazon marketplace
+        {t("Amazon marketplace")}
         <select
           value={draft}
           disabled={saving}
@@ -69,7 +70,7 @@ export function StoreSettings({
       </p>
       {error && <p role="alert">{error}</p>}
       <button type="submit" disabled={saving || draft === region}>
-        {saving ? "Saving…" : "Save marketplace"}
+        {t(saving ? "Saving…" : "Save marketplace")}
       </button>
     </form>
   );
@@ -189,14 +190,14 @@ export function ReleaseTray({
             }}
           >
             <CalendarDays />
-            {showAll ? "Upcoming releases" : "Releasing soon"}{" "}
+            {t(showAll ? "Upcoming releases" : "Releasing soon")}{" "}
             <span>{list.length}</span>
             <ChevronDown />
           </button>
         </h2>
         {!folded && soon.length > 0 && future.length > soon.length && (
           <button className="release-range" onClick={() => setAll(!all)}>
-            {all ? "Next 90 days" : "All dates · " + future.length}
+            {all ? t("Next 90 days") : t("All dates") + " · " + future.length}
           </button>
         )}
       </div>

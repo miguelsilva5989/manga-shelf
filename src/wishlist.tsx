@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { StoreLinks } from "./store-links";
 import { useEffect, useState } from "react";
 import { Heart, Check, Plus, Trash2, Search, BookOpen } from "lucide-react";
@@ -151,21 +152,21 @@ export function Wishlist({
     catalogName(b.title + b.isbn).includes(catalogName(query)),
   );
   return (
-    <Modal title="Wishlist" close={close} wide>
+    <Modal title={t("Wishlist")} close={close} wide>
       <div className="wish-list">
         <div className="wish-head">
           <label className="search">
             <Search />
             <input
-              placeholder="Filter wishlist"
-              aria-label="Filter wishlist"
+              placeholder={t("Filter wishlist")}
+              aria-label={t("Filter wishlist")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
           <button onClick={search}>
             <Plus />
-            Find a book
+            {t("Find a book")}
           </button>
         </div>
         {wishes.error && <p role="alert">{wishes.error}</p>}
@@ -203,7 +204,7 @@ export function Wishlist({
               </div>
               <button onClick={() => review({ ...b, id: undefined })}>
                 <Plus />
-                Review &amp; add
+                {t("Review & add")}
               </button>
               <button
                 className="icon"

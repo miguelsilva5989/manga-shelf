@@ -150,11 +150,85 @@ select:focus-visible {
   height: 34px;
   right: 2px;
   bottom: -8px;
-  transition: transform 0.25s;
-  transform-origin: center 75%;
+  overflow: visible;
 }
-.bucket h3:has(button:hover) .kitten {
-  transform: rotate(6deg) translateY(-2px);
+@media (prefers-reduced-motion: no-preference) {
+  .shelf-rule .kitten {
+    --greeting: 6s ease-in-out infinite;
+    transition: transform 0.25s;
+    transform-origin: center 75%;
+  }
+  .bucket h3:has(button:hover) .kitten {
+    transform: rotate(6deg) translateY(-2px);
+  }
+  .shelf-rule .kitten-head {
+    transform-origin: 36px 30px;
+    animation: kitten-peek var(--greeting);
+  }
+  .shelf-rule .kitten-eyes {
+    transform-origin: 36px 19px;
+    animation: kitten-blink var(--greeting);
+  }
+  .shelf-rule .kitten-lids {
+    animation: kitten-lids var(--greeting);
+  }
+  .shelf-rule .kitten-paw {
+    transform-origin: 49px 35px;
+    animation: kitten-wave var(--greeting);
+  }
+  .shelf-rule .kitten-toes {
+    animation: kitten-toes var(--greeting);
+  }
+  .shelf-rule .kitten-pads {
+    animation: kitten-pads var(--greeting);
+  }
+  .shelf-rule .kitten-star {
+    transform-origin: 67px 12px;
+    animation: kitten-twinkle 3s ease-in-out infinite;
+  }
+  .shelf-rule .kitten-heart {
+    transform-origin: 5px 9px;
+    animation: kitten-heart var(--greeting);
+  }
+}
+@keyframes kitten-peek {
+  0%, 62%, 100% { transform: none; }
+  8%, 81% { transform: scaleY(0.94); }
+  16% { transform: scaleY(1.13); }
+  23%, 51% { transform: skewX(5deg) scaleY(1.06); }
+  57% { transform: scaleY(0.92); }
+}
+@keyframes kitten-blink {
+  10%, 25%, 47% { opacity: 0; transform: scaleY(0); }
+  13%, 23%, 27%, 44% { opacity: 1; transform: scaleY(1); }
+}
+@keyframes kitten-lids {
+  10%, 25%, 47% { opacity: 1; }
+  12%, 23%, 27%, 45% { opacity: 0; }
+}
+@keyframes kitten-wave {
+  26%, 54% { transform: none; }
+  32%, 40%, 48% { transform: translate(4px, -4px) rotate(34deg) scale(1.12, 1.4); }
+  36%, 44% { transform: translate(4px, -3.5px) rotate(-6deg) scale(1.12, 1.4); }
+}
+@keyframes kitten-toes {
+  27%, 53% { opacity: 1; }
+  30%, 50% { opacity: 0; }
+}
+@keyframes kitten-pads {
+  27%, 53% { opacity: 0; }
+  30%, 50% { opacity: 1; }
+}
+@keyframes kitten-heart {
+  39% { opacity: 0; transform: translate(-2px, 6px) scale(0); }
+  45% { opacity: 1; transform: translateX(-2px) scale(1.15); }
+  49% { opacity: 1; transform: translate(-2px, -1px) scale(1); }
+  64%, 100% { opacity: 0; transform: translate(-2px, -12px) scale(0.6); }
+}
+@keyframes kitten-twinkle {
+  0%, 100% { transform: none; }
+  45% { transform: scale(0.45) rotate(-20deg); }
+  65% { transform: scale(1.15) rotate(8deg); }
 }
 .bucket .series-grid {
   align-items: stretch;
@@ -174,9 +248,6 @@ select:focus-visible {
 .collection-card:hover {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
-.collection-card.expanded {
-  grid-column: 1/-1;
-}
 .collection-card .series {
   isolation: isolate;
   display: grid;
@@ -189,9 +260,6 @@ select:focus-visible {
   padding: 17px;
   border: none;
 }
-.expanded .series {
-  height: auto;
-}
 .collection-card .series:hover {
   transform: none;
   box-shadow: none;
@@ -203,10 +271,6 @@ select:focus-visible {
   top: 17px;
   width: 18px;
   color: var(--soft);
-  transition: transform 0.18s;
-}
-.expanded .fold {
-  transform: rotate(180deg);
 }
 .jacket {
   position: relative;
@@ -299,7 +363,7 @@ select:focus-visible {
   font: 450 13px DM;
   color: var(--soft);
 }
-.series .bindings {
+:is(.series, .series-overview) .bindings {
   position: relative;
   z-index: 2;
   pointer-events: none;
@@ -310,12 +374,12 @@ select:focus-visible {
   gap: 2px;
   padding: 0;
 }
-.series .binding {
+:is(.series, .series-overview) .binding {
   pointer-events: none;
   font-size: 11px;
 }
-.series .bindings svg,
-.series .bindings .space-mark {
+:is(.series, .series-overview) .bindings svg,
+:is(.series, .series-overview) .bindings .space-mark {
   width: 14px;
   height: 15px;
   line-height: 14px;
@@ -336,9 +400,67 @@ select:focus-visible {
 [data-theme="dark"] .complete {
   color: #89d1b3;
 }
+dialog.series-dialog {
+  width: min(1120px, 94%);
+}
+.series-dialog .inside {
+  height: min(760px, 90dvh);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.series-dialog .modal-head {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.series-dialog .modal-head h2 {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.series-dialog .modal-head .icon {
+  align-self: flex-start;
+  flex: none;
+  padding: 0;
+  width: 40px;
+  height: 40px;
+}
 .series-body {
-  border-top: 1px solid var(--line);
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
   padding: 18px 22px 22px;
+}
+.series-overview {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+}
+.series-context {
+  grid-column: 1 / -1;
+}
+.series-context .guide-line {
+  margin-top: 0;
+}
+.series-context .series-summary {
+  margin-bottom: 0;
+}
+@media (min-width: 950px) {
+  .series-overview {
+    grid-template-columns: 80px minmax(0, 355px) minmax(0, 1fr);
+  }
+  .series-context {
+    grid-column: auto;
+    border-left: 1px solid var(--line);
+    padding-left: 22px;
+  }
 }
 .series-body h4 {
   font: 720 19px var(--display);
@@ -453,8 +575,16 @@ select:focus-visible {
     gap: 14px;
     grid-template-columns: clamp(79px, 25vw, 110px) minmax(0, 1fr);
   }
+  .series-dialog .modal-head,
   .series-body {
     padding: 14px;
+  }
+  .series-dialog .modal-head h2 {
+    font-size: 21px;
+  }
+  .series-overview {
+    grid-template-columns: 68px minmax(0, 1fr);
+    gap: 12px;
   }
   .shelf-toolbar h4 {
     width: 100%;
@@ -532,28 +662,22 @@ select:focus-visible {
 .series .book-name {
   max-width: calc(100% - 20px);
 }
-.series {
-  scroll-margin-top: 16px;
-}
 .tags .gallery-count {
   display: none;
 }
 .imprint-name:not(:empty)::after {
   content: " · ";
 }
-.expanded.collection-card {
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
-}
 .bucket.gallery .series-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 1fr));
   gap: 26px 20px;
 }
-.gallery .collection-card:not(.expanded) {
+.gallery .collection-card {
   border: none;
   background: none;
   box-shadow: none;
 }
-.gallery .collection-card:not(.expanded) .series {
+.gallery .collection-card .series {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -565,7 +689,7 @@ select:focus-visible {
   overflow: visible;
   box-shadow: none;
 }
-.gallery .collection-card:not(.expanded) .jacket {
+.gallery .collection-card .jacket {
   flex-shrink: 0;
   transition:
     transform 0.2s ease,
@@ -578,7 +702,7 @@ select:focus-visible {
     0 7px 13px #15061120;
 }
 .gallery
-  .collection-card:not(.expanded)
+  .collection-card
   .series:is(:hover, :has(.series-toggle:focus-visible))
   .jacket {
   transform: translateY(-4px) rotate(-1deg);
@@ -587,12 +711,12 @@ select:focus-visible {
     0 5px 0 var(--line),
     0 12px 18px #1506112b;
 }
-.gallery .collection-card:not(.expanded) .series-info {
+.gallery .collection-card .series-info {
   width: 100%;
   gap: 4px;
   position: relative;
 }
-.gallery .collection-card:not(.expanded) .series-info .book-name {
+.gallery .collection-card .series-info .book-name {
   font-size: 17px;
   line-height: 1.22;
   letter-spacing: -0.026em;
@@ -603,34 +727,34 @@ select:focus-visible {
   text-wrap: pretty;
   max-width: 100%;
 }
-.gallery .collection-card:not(.expanded) .series-info .tags {
+.gallery .collection-card .series-info .tags {
   max-width: 100%;
   gap: 3px 5px;
   font: 500 12px DM;
   color: var(--soft);
 }
-.gallery .collection-card:not(.expanded) .tags span {
+.gallery .collection-card .tags span {
   padding: 0;
   background: transparent;
 }
-.gallery .collection-card:not(.expanded) .tags .gallery-count {
+.gallery .collection-card .tags .gallery-count {
   display: inline;
 }
 .gallery-count:before {
   content: "·";
   margin-right: 5px;
 }
-.gallery .collection-card:not(.expanded) .tags .shelf-tag {
+.gallery .collection-card .tags .shelf-tag {
   display: none;
 }
-.gallery .collection-card:not(.expanded) :is(.imprint, .bindings, .fold) {
+.gallery .collection-card :is(.imprint, .bindings, .fold) {
   display: none;
 }
-.gallery .collection-card:not(.expanded) :is(.missing, .estimated, .complete) {
+.gallery .collection-card :is(.missing, .estimated, .complete) {
   font-size: 12px;
   margin: 0;
 }
-.gallery .collection-card:not(.expanded) .plain-cover {
+.gallery .collection-card .plain-cover {
   font: 750 22px/1.1 var(--display);
   padding: 20px 14px;
 }
@@ -684,7 +808,7 @@ select:focus-visible {
   .bucket.gallery .series-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .gallery .collection-card:not(.expanded) .series-info .book-name {
+  .gallery .collection-card .series-info .book-name {
     font-size: 16px;
   }
 }
@@ -701,9 +825,6 @@ select:focus-visible {
 }
 .series .series-toggle:active {
   transform: none;
-}
-.series-body {
-  scroll-margin-top: 12px;
 }
 .owned-book .volume-cover {
   padding: 0;

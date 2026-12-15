@@ -1,3 +1,5 @@
+import {t} from "./i18n";
+import {hint} from "./help";
 import { inApp, tellPhone } from "./mobile";
 import { useEffect, useState } from "react";
 import {
@@ -357,18 +359,19 @@ type Panel = keyof typeof headings;
 export function LibraryTools({
   books,
   groups,
-  initial,
+  value,
+  setValue,
   finished,
 }: {
   books: Book[];
   groups: Collection[];
-  initial: Valuation;
+  value: Valuation;
+  setValue: (value: Valuation) => void;
   finished: (msg: string) => void;
 }) {
   const [panel, setPanel] = useState<Panel | undefined>(() =>
     location.hash === "#notifications" ? "notifications" : undefined,
   );
-  const [value, setValue] = useState(initial);
   const { money, total } = estimate(groups, value);
   const categories = achievements(books, groups);
   const awards = categories.flatMap((c) => c.awards);
@@ -397,48 +400,48 @@ export function LibraryTools({
   }, []);
   return (
     <>
-      <nav className="library-tools" aria-label="Library tools">
+      <nav className="library-tools" aria-label={t("Library tools")}>
         <button
-          title="Estimated collection value"
-          aria-label={"Estimated collection value " + money(total)}
+          {...hint("Estimated collection value")}
+          aria-label={t("Estimated collection value")+" " + money(total)}
           onClick={() => setPanel("valuation")}
         >
           <Wallet />
-          <span>Est. value</span>
+          <span>{t("Est. value")}</span>
           <b>≈ {money(total)}</b>
         </button>
         <button
-          title="Release notifications"
-          aria-label={"Release notifications, " + unread + " unread"}
+          {...hint("Release notifications")}
+          aria-label={t("Release notifications")+", " + unread + " unread"}
           onClick={() => setPanel("notifications")}
         >
           {unread ? <BellRing /> : <Bell />}
-          <span>Releases</span>
+          <span>{t("Releases")}</span>
           {unread > 0 && <b>{unread}</b>}
         </button>
         <button
-          title="Collection achievements"
-          aria-label={"Collection achievements, " + unlocked + " unlocked"}
+          {...hint("Collection achievements")}
+          aria-label={t("Collection achievements")+", " + unlocked + " unlocked"}
           onClick={() => setPanel("achievements")}
         >
           <Trophy />
-          <span>Achievements</span>
+          <span>{t("Achievements")}</span>
           <b>
             {unlocked}/{awards.length}
           </b>
         </button>
         <button
-          title="Import / export"
-          aria-label="Import / export"
+          {...hint("Import / export")}
+          aria-label={t("Import / export")}
           onClick={() => setPanel("transfer")}
         >
           <ArrowLeftRight />
-          <span>Import / export</span>
+          <span>{t("Import / export")}</span>
         </button>
       </nav>
       {panel && (
         <Modal
-          title={headings[panel]}
+          title={t(headings[panel])}
           close={close}
           wide={panel === "achievements"}
         >

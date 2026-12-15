@@ -61,6 +61,7 @@ p {
 }
 body:has(dialog[open]) {
   overflow: hidden;
+  padding-right: var(--scrollbar-width, 0px);
 }
 button,
 input,
@@ -830,8 +831,10 @@ button,
 }
 .toast {
   position: fixed;
-  bottom: 26px;
-  left: 50%;
+  inset: auto auto 26px 50%;
+  margin: 0;
+  border: none;
+  pointer-events: none;
   transform: translateX(-50%);
   background: var(--ink);
   color: var(--paper);
@@ -1447,9 +1450,11 @@ dialog {
 .photo-area span {
   font-size: 13px;
 }
-.series {
+:is(.series, .series-overview) {
   --paperback: #f2a088;
   --book-ink: #52241c;
+}
+.series {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -1458,19 +1463,19 @@ dialog {
   padding: 20px;
   overflow: hidden;
 }
-.series[data-tone="1"] {
+:is(.series, .series-overview)[data-tone="1"] {
   --paperback: #9bd6c3;
   --book-ink: #1f463d;
 }
-.series[data-tone="2"] {
+:is(.series, .series-overview)[data-tone="2"] {
   --paperback: #c2b0ee;
   --book-ink: #443561;
 }
-.series[data-tone="3"] {
+:is(.series, .series-overview)[data-tone="3"] {
   --paperback: #f3cc81;
   --book-ink: #4e3219;
 }
-.series[data-tone="4"] {
+:is(.series, .series-overview)[data-tone="4"] {
   --paperback: #9cbddd;
   --book-ink: #203b60;
 }

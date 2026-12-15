@@ -55,7 +55,9 @@ test("age and genre filters distinguish unverified editions and apply to recomme
   await page.getByLabel("Age filter", { exact: true }).selectOption("nonadult");
   await expect(rows).toHaveCount(2);
   await page.getByRole("button", { name: "Suggest manga" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", {
+    name: /What to read next|More like this/,
+  });
   await expect(dialog.locator("article")).toHaveCount(4);
   await expect(dialog.locator(".adult-text")).toHaveCount(0);
   await expect(dialog).not.toContainText("Magi: The Labyrinth");

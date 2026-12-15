@@ -1,3 +1,7 @@
+import { AskShelf } from "./ask-shelf";
+import { AskButton } from "./ask-context";
+import {LanguagePicker, t, useLocale} from "./i18n";
+import {hint} from "./help";
 import { inApp, tellPhone, usePhone } from "./mobile";
 import { Inventory } from "./inventory";
 import { TrackingPanel, useTracking } from "./tracking";
@@ -76,6 +80,7 @@ import { CoverStatus } from "./covers";
 import { Login, Account, ThemeSwitch } from "./account";
 
 type Props = {
+  assistantModel?: string;
   pins: ShelfPins;
   valuation: Valuation;
   books: Book[];
@@ -128,8 +133,9 @@ const methods = [
 ] as const;
 const count = (n: number, s: string) => n + " " + s + (n === 1 ? "" : "s");
 function Library({
+  assistantModel,
   pins,
-  valuation,
+  valuation: initialValue,
   books: initial,
   marketplace,
   marketplaces,
@@ -139,6 +145,7 @@ function Library({
   desktop,
   username,
 }: Props) {
+  useLocale();
   const [overview, setOverview] = usePreference(
     "shelf-overview",
     { compact: true, expanded: true },
@@ -148,10 +155,11 @@ function Library({
   const toggleLabel = compact ? "Expand overview" : "Collapse overview";
   const [region, setRegion] = useState(marketplace);
   const [books, setBooks] = useState(initial);
+  const [valuation, setValuation] = useState(initialValue);
   const [age, setAge] = useState("");
   const [genre, setGenre] = useState("");
   const wishes = useWishlist();
-  const [panel, setPanel] = useState<"reading" | "audit">();
+  const [panel, setPanel] = useState<"reading" | "loans" | "audit">();
   const [showWishlist, setShowWishlist] = useState(false);
   const [discovery, discover] = useState<Book | "all">();
   const [query, setQuery] = useState("");
@@ -371,21 +379,21 @@ function Library({
       setPhoneVolume(id);
     },
   });
+  const aiHeaders: Record<string, string> = {
+    "X-Scan-Provider": provider,
+    ...(model.trim() ? { "X-Scan-Model": model.trim() } : {}),
+    ...(key.trim()
+      ? {
+          [provider === "openai" ? "X-OpenAI-Key" : "X-Scan-Key"]: key.trim(),
+        }
+      : {}),
+  };
   function analyze() {
     void run("Reading the spines…", async (signal) => {
       const options: RequestInit = {
         method: "POST",
         body: photo,
-        headers: {
-          "X-Scan-Provider": provider,
-          ...(model.trim() ? { "X-Scan-Model": model.trim() } : {}),
-          ...(key.trim()
-            ? {
-                [provider === "openai" ? "X-OpenAI-Key" : "X-Scan-Key"]:
-                  key.trim(),
-              }
-            : {}),
-        },
+        headers: aiHeaders,
         signal,
       };
       if (mode === "isbnPhoto") {
@@ -562,7 +570,7 @@ function Library({
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          placeholder={serverModel || "Enter an image-capable model ID"}
+          placeholder={serverModel || "Enter a model ID"}
           maxLength={160}
           onChange={(e) => setModel(e.target.value)}
         />
@@ -580,7 +588,24 @@ function Library({
     </>
   );
   return (
-    <>
+    <AskShelf
+      settings={assistantModel ? null : keyField}
+      provider={assistantModel || providerName}
+      ready={
+        !!assistantModel ||
+        (!!(hasKey || key.trim()) && !!(serverModel || model.trim()))
+      }
+      headers={assistantModel ? {} : aiHeaders}
+      currency={valuation.currency}
+      groups={groups}
+      wishes={wishes}
+      view={setPhoneVolume}
+      wishlist={() => {
+        void wishes.reload();
+        setShowWishlist(true);
+      }}
+      recommend={(book) => discover(book || "all")}
+    >
       <header>
         <div className="shell bar">
           <div className="brand">
@@ -588,7 +613,8 @@ function Library({
             Manga Shelf
           </div>
           <LibraryTools
-            initial={valuation}
+            value={valuation}
+            setValue={setValuation}
             books={books}
             groups={groups}
             finished={(msg) => {
@@ -604,38 +630,38 @@ function Library({
             {hosted && !inApp && (
               <button
                 className="phone home-url"
-                aria-label="Open on phone"
-                title="Open on phone"
+                aria-label={t("Open on phone")}
+                title={t("Open on phone")}
                 onClick={() => open("homeLink")}
               >
                 <Smartphone />
-                <span>Open on phone</span>
+                <span>{t("Open on phone")}</span>
               </button>
             )}
             {desktop && (
               <button
                 className="phone"
-                aria-label="Pair phone"
-                title="Pair phone"
+                aria-label={t("Pair phone")}
+                title={t("Pair phone")}
                 onClick={() => open("phone")}
               >
                 <Smartphone />
-                <span>Pair phone</span>
+                <span>{t("Pair phone")}</span>
               </button>
             )}
             <ThemeSwitch />
             <button
               className="icon account-button"
-              title="Account"
-              aria-label="Account"
+              title={t("Account")}
+              aria-label={t("Account")}
               onClick={() => open("account")}
             >
               <UserRound />
             </button>
             <button
               className="icon settings"
-              title="Scan settings"
-              aria-label="Scan settings"
+              title={t("Scan settings")}
+              aria-label={t("Scan settings")}
               onClick={() => open("settings")}
             >
               <Settings2 />
@@ -658,7 +684,7 @@ function Library({
                 <Maximize2 />
               ) : (
                 <>
-                  <Minimize2 /> Collapse
+                  <Minimize2 /> {t("Collapse")}
                 </>
               )}
             </button>
@@ -668,12 +694,12 @@ function Library({
             <div className="hero-text">
               <div className="eyebrow">
                 <span />
-                Personal collection
+                {t("Personal collection")}
               </div>
               <h1>
-                My{" "}
+                {t("My")}{" "}
                 <span>
-                  library
+                  {t("library")}
                   <Brush />
                 </span>
                 <Stamp />
@@ -695,7 +721,7 @@ function Library({
                     <strong>{n}</strong>
                     <span>
                       <Icon />
-                      {label}
+                      {t(label)}
                     </span>
                   </div>
                 ))}
@@ -716,10 +742,10 @@ function Library({
                   <ToolArt mode={next} />
                   <span className="copy">
                     <strong>
-                      {titles[next]}
+                      {t(titles[next])}
                       {next === "shelf" && <small>AI</small>}
                     </strong>
-                    <span>{description}</span>
+                    <span>{t(description)}</span>
                   </span>
                   <span className="arrow">
                     <ArrowUpRight />
@@ -739,22 +765,23 @@ function Library({
           <div className="row tools">
             <h2>
               <LibraryBig />
-              On my shelf
+              {t("On my shelf")}
             </h2>
+            <AskButton />
             {!!books.length && (
               <div className="actions">
                 <button
-                  aria-pressed={filter}
+                  {...hint("Missing volumes")} aria-pressed={filter}
                   onClick={() => setFilter(!filter)}
                 >
                   <BookmarkMinus />
-                  Missing volumes
+                  {t("Missing volumes")}
                 </button>
                 <label className="search">
                   <Search />
                   <input
-                    aria-label="Search title or ISBN"
-                    placeholder="Search title or ISBN"
+                    aria-label={t("Search title or ISBN")}
+                    placeholder={t("Search title or ISBN")}
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
@@ -765,6 +792,7 @@ function Library({
           </div>
           <DiscoverFilters
             openTracking={() => setPanel("reading")}
+            openLoans={() => setPanel("loans")} bookCount={books.length}
             openInventory={() => setPanel("audit")}
             wishCount={wishes.items.length}
             openWishlist={() => {
@@ -838,11 +866,11 @@ function Library({
       {panel && (
         <Modal
           wide
-          title={panel === "reading" ? "Reading & loans" : "Shelf audit"}
+          title={t(panel==="audit"?"Shelf audit":panel==="loans"?"On loan":"Reading & loans")}
           close={() => setPanel(undefined)}
         >
-          {panel === "reading" ? (
-            <TrackingPanel books={books} />
+          {panel !== "audit" ? (
+            <TrackingPanel books={books} loans={panel==="loans"} />
           ) : (
             <Inventory books={books} />
           )}
@@ -878,7 +906,12 @@ function Library({
         />
       )}
       {message && (
-        <div className="toast" role="status">
+        <div
+          className="toast"
+          role="status"
+          popover="manual"
+          ref={(el) => el?.showPopover?.()}
+        >
           <CircleCheck />
           {message}
         </div>
@@ -888,8 +921,8 @@ function Library({
           key={mode}
           title={
             mode === "review" && (source === "manual" || source === "edit")
-              ? titles[source]
-              : titles[mode]
+              ? t(titles[source])
+              : t(titles[mode])
           }
           wide={mode === "review" && source === "shelf"}
           close={() =>
@@ -1084,7 +1117,7 @@ function Library({
                         )}
                         <div className="fields">
                           <label>
-                            Series
+                            {t("Series")}
                             <input
                               ref={
                                 source === "manual" && i === 0 && !b.title
@@ -1094,7 +1127,7 @@ function Library({
                                     }
                                   : undefined
                               }
-                              placeholder="Series title"
+                              placeholder={t("Series title")}
                               aria-invalid={
                                 source === "barcode" && !b.title.trim()
                               }
@@ -1107,7 +1140,7 @@ function Library({
                             />
                           </label>
                           <label>
-                            Volume
+                            {t("Volume")}
                             <input
                               placeholder={
                                 b.standalone ? standaloneLabel(b) : "Volume no."
@@ -1149,10 +1182,10 @@ function Library({
                           volume number
                         </button>
                         <label className="field">
-                          Edition or publisher
+                          {t("Edition or publisher")}
                           <input
                             maxLength={120}
-                            placeholder="Optional"
+                            placeholder={t("Optional")}
                             value={b.edition}
                             onChange={(e) =>
                               change(i, { edition: e.target.value })
@@ -1160,7 +1193,7 @@ function Library({
                           />
                         </label>
                         <label className="field">
-                          Book format
+                          {t("Book format")}
                           <select
                             value={b.binding || ""}
                             onChange={(e) => {
@@ -1210,7 +1243,7 @@ function Library({
                             <div className="inline isbn-input">
                               <input
                                 id="volume-isbn"
-                                placeholder="Optional"
+                                placeholder={t("Optional")}
                                 value={b.isbn}
                                 readOnly={source === "barcode"}
                                 inputMode="numeric"
@@ -1228,7 +1261,7 @@ function Library({
                                   }}
                                 >
                                   <ScanBarcode />
-                                  Scan ISBN
+                                  {t("Scan ISBN")}
                                 </button>
                               )}
                             </div>
@@ -1298,12 +1331,13 @@ function Library({
                             ? "Add " + count(chosen.length, "volume")
                             : targets.length
                               ? "Add separate book"
-                              : "Add to shelf"}
+                              : t("Add to shelf")}
                       </button>
                     )}
                   </div>
                 </>
               )}
+              {mode==="account" && <LanguagePicker/>}
               {mode === "account" && (
                 <StoreSettings
                   key={region}
@@ -1338,7 +1372,7 @@ function Library({
                   <p className="muted">
                     Your optional key is held in this tab until you clear it or
                     reload. Manga Shelf forwards it to {providerName} only when
-                    you analyze a bookshelf or printed ISBN photo.
+                    you analyze a photo{assistantModel ? "" : " or send an AI question in Ask Shelf"}.
                   </p>
                   {keyField}
                   <div className="bottom">
@@ -1417,7 +1451,7 @@ function Library({
                   </div>
                   <p className="muted">
                     A paired phone can change the library and use the server key
-                    for scans for up to 12 hours.
+                    for scans and Ask Shelf for up to 12 hours.
                   </p>
                 </>
               )}
@@ -1426,7 +1460,7 @@ function Library({
           )}
         </Modal>
       )}
-    </>
+    </AskShelf>
   );
 }
 void createInertiaApp({

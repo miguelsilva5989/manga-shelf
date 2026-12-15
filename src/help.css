@@ -1,0 +1,65 @@
+.library-hint {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  background: var(--ink);
+  color: var(--surface);
+  max-width: min(275px, calc(100vw - 20px));
+  padding: 10px 13px;
+  pointer-events: none;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.45;
+  border: none;
+  border-radius: 11px;
+  box-shadow: 0 6px 20px #0002;
+}
+.library-guide {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+.library-guide div + div {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.library-guide dt {
+  font-weight: 750;
+}
+.library-guide dd {
+  margin: 4px 0 0;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.interface-language {
+  margin: 0 0 16px;
+}
+.signin-panel .interface-language {
+  margin-top: 16px;
+}
+.discover-tools .library-help {
+  padding-inline: 10px;
+}
+.discover-tools .lend-count {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 761px) and (max-width: 1120px) {
+  .discover-tools {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .discover-tools button,
+  .discover-tools select {
+    width: 100%;
+    margin: 0;
+    max-width: none;
+  }
+}
+@media (max-width: 760px) {
+  .discover-tools button {
+    min-width: 0;
+    white-space: normal;
+  }
+}

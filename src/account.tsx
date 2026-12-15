@@ -1,3 +1,4 @@
+import {LanguagePicker, t, useLocale} from "./i18n";
 import { tellPhone } from "./mobile";
 import { useEffect, useState, type FormEvent } from "react";
 import {
@@ -34,7 +35,7 @@ export function ThemeSwitch() {
       type="button"
       className="theme"
       role="switch"
-      aria-label="Dark mode"
+      aria-label={t("Dark mode")}
       title={dark ? "Switch to light mode" : "Switch to dark mode"}
       aria-checked={dark}
       onClick={toggle}
@@ -49,7 +50,7 @@ function Password({ name, label }: { name: string; label: string }) {
   const current = name === "password";
   return (
     <div className="field">
-      <label htmlFor={name}>{label}</label>
+      <label htmlFor={name}>{t(label)}</label>
       <div className="secret-field">
         <input
           id={name}
@@ -128,7 +129,7 @@ function AccountForm({
             </span>
             <button type="button" disabled={busy} onClick={logout}>
               <LogOut />
-              Sign out
+              {t("Sign out")}
             </button>
           </div>
           <input
@@ -137,11 +138,11 @@ function AccountForm({
             value={username}
             autoComplete="username"
           />
-          <h3>Change password</h3>
+          <h3>{t("Change password")}</h3>
         </>
       ) : (
         <label className="field">
-          Username
+          {t("Username")}
           <input
             name="username"
             autoComplete="username"
@@ -159,8 +160,7 @@ function AccountForm({
         <>
           <Password name="newPassword" label="New password" />
           <p className="password-help">
-            Use at least 12 characters. Changing your password signs out your
-            other devices.
+            {t("Use at least 12 characters. Changing your password signs out your other devices.")}
           </p>
           <Password name="confirm" label="Confirm new password" />
         </>
@@ -168,7 +168,7 @@ function AccountForm({
       {error && <p role="alert">{error}</p>}
       <button type="submit" className="primary" disabled={busy}>
         {username ? <KeyRound /> : null}
-        {busy ? "Please wait…" : username ? "Change password" : "Sign in"}
+        {t(busy ? "Please wait…" : username ? "Change password" : "Sign in")}
         {!username && <ArrowRight />}
       </button>
     </form>
@@ -184,6 +184,12 @@ export function Account({
   return <AccountForm username={username} done={done} />;
 }
 export function Login() {
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem("ask-shelf-recent");
+    } catch {}
+  }, []);
+  useLocale();
   useEffect(() => tellPhone("login"), []);
   return (
     <main className="signin-shell">
@@ -202,10 +208,11 @@ export function Login() {
             <ThemeSwitch />
           </div>
           <h1>
-            Welcome back<span>.</span>
+            {t("Welcome back")}<span>.</span>
           </h1>
-          <p>Sign in to your collection.</p>
+          <p>{t("Sign in to your collection.")}</p>
           <AccountForm />
+          <LanguagePicker/>
         </div>
       </div>
     </main>

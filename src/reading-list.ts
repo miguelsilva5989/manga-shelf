@@ -121,7 +121,7 @@ export const readingList: [
     "Oshi no Ko",
     "Drama|Mystery|Music",
     "Older Teen",
-    "https://yenpress.com/titles/9781975363185-oshi-no-ko-vol-1",
+    "https://yenpress.com/titles/9781975363178-oshi-no-ko-vol-1",
   ],
   [
     "Frieren: Beyond Journey’s End",

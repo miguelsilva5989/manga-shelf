@@ -1,0 +1,110 @@
+.volume-location {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 15px 0;
+}
+.volume-location .field,
+.organize .location-field {
+  flex: 1 1 232px;
+  min-width: 0;
+  margin: 0;
+  position: relative;
+}
+.location-field svg {
+  color: var(--accent);
+}
+.volume-location [role="status"] {
+  color: var(--soft);
+  font-size: 13px;
+  align-self: center;
+}
+.volume-location [role="alert"] {
+  width: 100%;
+}
+.owned-book button.locate-copy {
+  display: inline-flex;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 2px 6px;
+  color: var(--soft);
+  background: var(--quiet);
+  font-size: 11px;
+  white-space: normal;
+  line-height: 1.2;
+}
+.owned-book button.locate-copy svg {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.locate-copy span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.organize .location-field {
+  order: 0;
+}
+@media (max-width: 550px) {
+  .organize > .field.location-field {
+    flex-basis: 100%;
+  }
+}
+.book-wall .owned-book {
+  grid-template-columns: minmax(0, 1fr);
+}
+.book-wall .owned-book .locate-copy {
+  min-width: 0;
+  max-width: 100%;
+}
+.shelf-contents:is([data-size="tiny"], [data-size="small"])
+  .owned-book:not(.volume-focus)
+  .locate-copy
+  span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.shelf-contents:is([data-size="tiny"], [data-size="small"])
+  .owned-book:not(.volume-focus)
+  .locate-copy {
+  min-width: 36px;
+  min-height: 32px;
+}
+.location-field .location-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 3px;
+}
+.location-field .location-label label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 650;
+  margin: 0;
+}
+.location-field button.location-clear {
+  font-size: 12px;
+  color: var(--accent);
+  background: none;
+  border: none;
+  padding: 0;
+  min-height: 20px;
+}
+.organize .location-field {
+  flex: 1 1 270px;
+}
+.location-field input {
+  width: 100%;
+  min-width: 0;
+}
