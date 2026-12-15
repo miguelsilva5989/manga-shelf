@@ -22,7 +22,8 @@ import (
 var languages = map[string]string{"en": "eng", "es": "spa", "ja": "jpn", "fr": "fre", "de": "ger", "it": "ita", "pt": "por", "ca": "cat", "ko": "kor", "zh": "chi", "nl": "dut", "pl": "pol", "ru": "rus"}
 
 type Release struct {
-	USD       int `json:"usd,omitempty"`
+	Volume    string `json:"volume,omitempty"` // Printed range for an omnibus, e.g. 1-2.
+	USD       int    `json:"usd,omitempty"`
 	hardcover bool
 	Number    int    `json:"number"`
 	Published bool   `json:"published,omitempty"`
@@ -403,11 +404,14 @@ func (s *shelf) refreshReleases(parent context.Context, books []Book, b Book, ti
 		b.Edition = b.Inferred
 	}
 	owned := map[int]string{}
+	bundles := map[string]string{}
 	var prior *Report
 	for _, v := range books {
 		if strings.EqualFold(b.Title, v.Title) && (strings.EqualFold(b.Edition, v.Edition) || v.Inferred != "" && strings.EqualFold(b.Edition, v.Inferred)) && b.Language == v.Language && b.Kind == v.Kind {
 			if n, err := strconv.Atoi(v.Volume); err == nil {
 				owned[n] = v.ISBN
+			} else if printedRange.MatchString(v.Volume) {
+				bundles[volumeKey(v.Volume)] = v.ISBN
 			}
 			if v.Report != nil {
 				prior = v.Report
@@ -417,9 +421,17 @@ func (s *shelf) refreshReleases(parent context.Context, books []Book, b Book, ti
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	today := time.Now().UTC().Format(time.DateOnly)
-	report := publisher(ctx, b, owned, prior, today)
-	if !soloComic(b) && slug(b.Title) != "solo-leveling" && report == nil && (prior == nil || prior.Source == "Open Library") {
-		report = openLibrary(ctx, b, owned, today)
+	var report *Report
+	if len(bundles) > 0 {
+		if len(owned) > 0 {
+			return nil, errNoReleases
+		}
+		report = bundleReport(ctx, b, bundles, today)
+	} else {
+		report = publisher(ctx, b, owned, prior, today)
+		if !soloComic(b) && slug(b.Title) != "solo-leveling" && report == nil && (prior == nil || prior.Source == "Open Library") {
+			report = openLibrary(ctx, b, owned, today)
+		}
 	}
 	if report == nil || (prior != nil && prior.Source == report.Source && len(report.Releases) < len(prior.Releases)) {
 		return nil, errNoReleases

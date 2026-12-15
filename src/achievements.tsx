@@ -64,7 +64,7 @@ export function achievements(books: Book[], groups: Collection[]) {
   const languages = distinct(books.map((b) => b.language));
   const kinds = distinct(books.map((b) => b.kind || "Manga"));
   const editions = distinct(books.map((b) => b.inferred || b.edition));
-  const oneShots = count((b) => b.volume === "");
+  const oneShots = count((b) => b.volume === "" && b.kind !== "Art book");
   const isbn = count((b) => validCode(b.isbn));
   const covers = count((b) => !!(b.artwork || b.cover));
   const titleLanguages = new Map<string, Set<string>>();

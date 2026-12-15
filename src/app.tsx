@@ -28,6 +28,7 @@ import { Barcode, PhotoPicker } from "./camera";
 import {
   api,
   standaloneLabel,
+  catalogName,
   blank,
   group,
   matches,
@@ -172,21 +173,24 @@ function Library({
       (!genre || p.tags.includes(genre) || p.genre === genre)
     );
   });
+  const compactQuery = catalogName(query);
   const visible = filtered.filter(
     (g) =>
       (!filter || g.missing.length || g.possibleGaps.length) &&
-      g.items.some((b) =>
-        normal(
-          [
-            b.title,
-            b.edition,
-            b.isbn,
-            b.kind,
-            b.binding,
-            b.label,
-            languages[b.language || ""],
-          ].join(" "),
-        ).includes(normal(query)),
+      g.items.some(
+        (b) =>
+          normal(
+            [
+              b.title,
+              b.edition,
+              b.isbn,
+              b.kind,
+              b.binding,
+              b.label,
+              languages[b.language || ""],
+            ].join(" "),
+          ).includes(normal(query)) ||
+          (!!compactQuery && catalogName(b.title).includes(compactQuery)),
       ),
   );
   const refresh = async () =>
@@ -371,6 +375,12 @@ function Library({
       items.map((b, j) => {
         if (j !== i) return b;
         const next = { ...b, ...values };
+        if (
+          values.kind === "Art book" &&
+          !next.volume &&
+          values.standalone === undefined
+        )
+          next.standalone = true;
         if (values.isbn !== undefined) next.catalogISBN = values.catalogISBN;
         else if (
           b.catalogISBN &&

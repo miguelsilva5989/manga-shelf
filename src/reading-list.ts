@@ -128,7 +128,12 @@ export const readingList: [
   ["Witch Hat Atelier Kitchen", "Food|Fantasy|Slice of life"],
   ["Witch Hat Atelier", "Fantasy|Adventure|Magic"],
   ["The Fable", "Crime|Comedy|Action"],
-  ["Darling in the Franxx", "Sci-fi|Romance|Action"],
+  [
+    "Darling in the Franxx",
+    "Sci-fi|Romance|Action",
+    "17+",
+    "https://sevenseasentertainment.com/series/darling-in-the-franxx/",
+  ],
   ["Don't Toy with Me, Miss Nagatoro", "Comedy|Romance|School"],
   ["JoJo's Bizarre Adventure Part 1", "Action|Supernatural|Adventure"],
   ["Nue's Exorcist", "Supernatural|School|Action"],

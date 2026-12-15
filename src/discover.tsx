@@ -50,7 +50,8 @@ export const genres = [
 ].sort();
 const bracket = (name: string) => {
   if (["Mature", "18+"].includes(name)) return "Mature";
-  if (["Teen Plus", "Older Teen", "16+"].includes(name)) return "Older teen";
+  if (["Teen Plus", "Older Teen", "16+", "17+"].includes(name))
+    return "Older teen";
   if (["13+", "Teen"].includes(name)) return "Teen";
   return name;
 };
@@ -63,7 +64,11 @@ export function profile(b: Book) {
         ? "Manhwa"
         : "Manga";
   const known = entry && (b.kind || "Manga") === type ? entry : undefined;
-  const tags = b.genre ? [b.genre] : (known?.[1].split("|") ?? []);
+  const tags = b.genre
+    ? [b.genre]
+    : b.kind === "Art book"
+      ? ["Art"]
+      : (known?.[1].split("|") ?? []);
   const source = !b.rating && b.language === "en" ? known?.[3] : undefined;
   const rating = b.rating || (source && known?.[2]) || "Unrated";
   const age = bracket(rating);

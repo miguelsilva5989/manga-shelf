@@ -20,14 +20,18 @@ var numbered = regexp.MustCompile(`(?i)^(.+?)[\s,:#-]+(?:(?:vol(?:ume|umen)?|tom
 
 func fromTitle(title, edition, isbn string) Book {
 	b := Book{ISBN: isbn, Edition: edition, Title: title, Kind: catalogType(title, edition, nil)}
-	if m := numbered.FindStringSubmatch(standardNumber(title)); m != nil {
+	if b.Kind == "Art book" {
+		parseArtBook(&b)
+	} else if m := rangeTitle.FindStringSubmatch(title); m != nil {
+		b.Title, b.Volume = m[1], volumeKey(m[2])
+	} else if m := numbered.FindStringSubmatch(standardNumber(title)); m != nil {
 		b.Title = m[1]
 		b.Volume = m[2]
 	}
 	if b.Kind == "Book" && len(edition) == 0 {
 		b.Kind = "Manga"
 	}
-	b.Standalone = b.Volume == "" && (b.Kind == "Novel" || b.Kind == "Book")
+	b.Standalone = b.Standalone || b.Volume == "" && (b.Kind == "Novel" || b.Kind == "Book")
 	b.normalize()
 	return b
 }

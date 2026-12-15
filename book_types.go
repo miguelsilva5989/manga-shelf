@@ -5,6 +5,18 @@ import (
 	"strings"
 )
 
+var artBookName = regexp.MustCompile(`(?i)\bart[ -]?books?\b`)
+var artVolume = regexp.MustCompile(`(?i)^(.*?)[ ,:-]+(?:vol(?:ume)?\.?|#)\s*(\d{1,4})$`)
+
+// Numbers in game and film titles identify the work. Only an explicit
+// volume marker identifies a numbered art book.
+func parseArtBook(b *Book) {
+	if m := artVolume.FindStringSubmatch(b.Title); m != nil {
+		b.Title, b.Volume = m[1], m[2]
+	}
+	b.Standalone = b.Volume == ""
+}
+
 var proseSuffix = regexp.MustCompile(`(?i)\s*\((?:light )?novel\)$`)
 
 // Classify the edition before stripping its volume or format markers.
@@ -13,6 +25,8 @@ func catalogType(title, publisher string, subjects []string) string {
 	name := strings.ToLower(title)
 	imprint := slug(publisher)
 	switch {
+	case artBookName.MatchString(name) || strings.HasPrefix(name, "the art of ") && strings.HasPrefix(imprint, "dark-horse"):
+		return "Art book"
 	case strings.Contains(name, "(manga)"):
 		return "Manga"
 	case strings.HasPrefix(imprint, "ize-press") || strings.Contains(name, "solo leveling") && strings.Contains(name, "(comic)"):

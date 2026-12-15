@@ -11,7 +11,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"strconv"
+
 	"strings"
 	"time"
 
@@ -105,11 +105,11 @@ func dueNotices(books []Book, now time.Time) []releaseNotice {
 	today, soon := now.Format(time.DateOnly), now.AddDate(0, 0, 7).Format(time.DateOnly)
 next:
 	for k, items := range groups {
-		owned := map[int]string{}
+		owned := map[string]string{}
 		var report *Report
 		for _, b := range items {
-			if n, err := strconv.Atoi(b.Volume); err == nil && n > 0 {
-				owned[n] = b.ISBN
+			if b.Volume != "" {
+				owned[volumeKey(b.Volume)] = b.ISBN
 			}
 			if b.Report != nil {
 				report = b.Report
@@ -119,12 +119,12 @@ next:
 			continue
 		}
 		for _, v := range report.Releases {
-			if code := owned[v.Number]; code != "" && v.ISBN != "" && code != v.ISBN {
+			if code := owned[v.label()]; code != "" && v.ISBN != "" && code != v.ISBN {
 				continue next
 			}
 		}
 		for _, v := range report.Releases {
-			_, have := owned[v.Number]
+			_, have := owned[v.label()]
 			if have || (v.Date != today && v.Date != soon) || (v.Published && v.Date == soon) {
 				continue
 			}
@@ -133,7 +133,7 @@ next:
 				when = "In one week"
 			}
 			tag := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprint(k, v.Number, v.Date, when))))[:24]
-			out = append(out, releaseNotice{tag, fmt.Sprintf("%s · %s, Vol. %d (%s)", when, items[0].Title, v.Number, strings.ToUpper(k.language))})
+			out = append(out, releaseNotice{tag, fmt.Sprintf("%s · %s, Vol. %s (%s)", when, items[0].Title, v.label(), strings.ToUpper(k.language))})
 		}
 	}
 	return out

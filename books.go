@@ -110,7 +110,7 @@ func (b *Book) normalize() bool {
 		return false
 	}
 	switch b.Kind {
-	case "Manga", "Manhwa", "Manhua", "Light novel", "Novel", "Book", "Comic", "Other":
+	case "Manga", "Manhwa", "Manhua", "Light novel", "Novel", "Book", "Art book", "Comic", "Other":
 	default:
 		return false
 	}
@@ -132,7 +132,7 @@ func (b *Book) normalize() bool {
 	}
 	b.Title = strings.Join(strings.Fields(b.Title), " ")
 	b.Edition = strings.Join(strings.Fields(b.Edition), " ")
-	b.Volume = zeros.ReplaceAllString(strings.TrimSpace(b.Volume), "$1")
+	b.Volume = volumeKey(zeros.ReplaceAllString(strings.TrimSpace(b.Volume), "$1"))
 	b.ISBN = strings.NewReplacer("-", "", " ", "").Replace(b.ISBN)
 	return b.Title != "" && utf8.RuneCountInString(b.Title) <= 180 && utf8.RuneCountInString(b.Edition) <= 120 && utf8.RuneCountInString(b.Volume) <= 20 && (b.ISBN == "" || validISBN(b.ISBN))
 }

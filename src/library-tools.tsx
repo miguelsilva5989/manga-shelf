@@ -8,6 +8,7 @@ import {
   Download,
 } from "lucide-react";
 import {
+  releaseVolume,
   api,
   standaloneLabel,
   series,
@@ -60,7 +61,7 @@ function estimate(groups: Collection[], { currency, prices }: Valuation) {
     .map((g) => {
       const key = currency + series(g.first);
       const costs = new Map(
-        g.report?.releases.map((v) => [String(v.number), v.usd]),
+        g.report?.releases.map((v) => [releaseVolume(v), v.usd]),
       );
       let subtotal = 0;
       for (const b of g.items) {

@@ -33,6 +33,8 @@ import {
 } from "lucide-react";
 import {
   api,
+  releaseVolume,
+  vol,
   standaloneLabel,
   series,
   kinds,
@@ -132,7 +134,10 @@ function Cover({ book, release }: { book: Book; release?: Release }) {
   const [failed, setFailed] = useState<string[]>([]);
   const src = sources.find((s) => s && !failed.includes(s));
   return (
-    <span className="jacket">
+    <span
+      className="jacket"
+      data-art-book={book.kind === "Art book" || undefined}
+    >
       {src ? (
         <img
           loading="lazy"
@@ -489,7 +494,9 @@ function VolumeDetails({
 }) {
   const { items, report } = group;
   const book = items[index];
-  const entry = report?.releases.find((v) => v.number === Number(book.volume));
+  const entry = report?.releases.find(
+    (v) => releaseVolume(v) === vol(book.volume),
+  );
   return (
     <Modal
       title={book.volume ? "Volume " + book.volume : standaloneLabel(book)}
@@ -629,16 +636,29 @@ function Series({
   const language = languages[first.language || ""];
   const prefix = "books/" + first.id;
   const release = (b: Book) =>
-    report?.releases.find((v) => v.number === Number(b.volume));
-  const previous = g.gaps.filter((n) => !upcoming.some((v) => v.number === n));
-  const previousRange = ranges(previous);
+    report?.releases.find((v) => releaseVolume(v) === vol(b.volume));
+  const omnibus = report?.releases.some((v) => v.volume);
+  const previous = omnibus
+    ? missing
+        .filter(
+          (v) =>
+            v.number <
+            Math.max(...items.map((b) => Number(vol(b.volume).split("-")[0]))),
+        )
+        .map((v) => v.number)
+    : g.gaps.filter((n) => !upcoming.some((v) => v.number === n));
+  const previousRange = omnibus
+    ? previous
+        .map((n) => released.find((v) => v.number === n)?.volume)
+        .join(", ")
+    : ranges(previous);
   const fromRelease = (number: number, isbn = ""): Book => ({
     title: first.title,
     edition: first.inferred || first.edition,
     language: first.language,
     kind: first.kind,
     binding: first.binding,
-    volume: String(number),
+    volume: released.find((v) => v.number === number)?.volume || String(number),
     isbn,
   });
   async function addPrevious() {
@@ -693,7 +713,10 @@ function Series({
     : items.length + (items.length === 1 ? " volume" : " volumes");
   const last = released.at(-1);
   const subtitle = missing.length
-    ? "Missing · " + ranges(missing.map((v) => v.number))
+    ? "Missing · " +
+      (omnibus
+        ? missing.map(releaseVolume).join(", ")
+        : ranges(missing.map((v) => v.number)))
     : possibleGaps.length
       ? "Possible gaps · " + ranges(possibleGaps)
       : report && !report.partial && released.length
@@ -1088,7 +1111,7 @@ function Series({
                       <p>
                         Latest verified volume{" "}
                         <a href={last.url} target="_blank" rel="noreferrer">
-                          {last.number}
+                          {releaseVolume(last)}
                         </a>{" "}
                         {last.date && " · " + date(last.date)}
                       </p>
@@ -1099,17 +1122,17 @@ function Series({
                         <div className="wanted">
                           {missing.map((v) => (
                             <button
-                              key={v.number}
+                              key={releaseVolume(v)}
                               title={
                                 "Add volume " +
-                                v.number +
+                                releaseVolume(v) +
                                 (v.date ? " · " + date(v.date) : "")
                               }
-                              aria-label={"Add volume " + v.number}
+                              aria-label={"Add volume " + releaseVolume(v)}
                               onClick={() => add(fromRelease(v.number, v.isbn))}
                             >
                               <Plus />
-                              {v.number}
+                              {releaseVolume(v)}
                             </button>
                           ))}
                         </div>
@@ -1119,10 +1142,10 @@ function Series({
                     )}
                     <ShoppingOptions group={g} region={region} />
                     {upcoming.map((v) => (
-                      <p key={v.number}>
+                      <p key={releaseVolume(v)}>
                         Upcoming ·{" "}
                         <a target="_blank" rel="noreferrer" href={v.url}>
-                          Vol. {v.number}
+                          Vol. {releaseVolume(v)}
                         </a>{" "}
                         · {date(v.date)}
                       </p>

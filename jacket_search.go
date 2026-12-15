@@ -64,7 +64,7 @@ func listingURL(b Book) string {
 	if title == "dan-da-dan" {
 		title = "dandadan"
 	}
-	if b.Language != "en" || b.Kind != "Manga" || title == "" {
+	if b.Language != "en" || (b.Kind != "Manga" && b.Kind != "Art book") || title == "" {
 		return ""
 	}
 	switch {

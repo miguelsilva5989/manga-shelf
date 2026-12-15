@@ -16,7 +16,7 @@ func (s *shelf) dueRelease(ctx context.Context) (int64, error) {
  SELECT v.id,lower(v.title) AS title,lower(g.effective) AS edition,v.language,v.kind
  FROM volumes v JOIN grouped g USING (id)
  LEFT JOIN collections c ON (lower(v.title),lower(g.effective),v.language,v.kind)=(c.title,c.edition,c.language,c.kind)
- WHERE v.language<>'' AND v.volume ~ '^[1-9][0-9]{0,3}$'
+ WHERE v.language<>'' AND v.volume ~ '^[1-9][0-9]{0,3}([[:space:]]*[-–—][[:space:]]*[1-9][0-9]{0,3})?$'
  AND (c.next_check IS NULL OR c.next_check<=now())
  ORDER BY c.next_check NULLS FIRST, v.id DESC LIMIT 1
  ), claimed AS (

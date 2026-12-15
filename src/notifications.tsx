@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { api, languages, series, type Collection } from "./books";
+import {
+  releaseVolume,
+  api,
+  languages,
+  series,
+  type Collection,
+} from "./books";
 import { Bell, BellOff } from "lucide-react";
 
 export function releaseAlerts(groups: Collection[]) {
@@ -167,7 +173,7 @@ export function Alerts({
           data-unread={!seen.includes(id)}
         >
           <strong>
-            {title} · Vol. {entry.number}
+            {title} · Vol. {releaseVolume(entry)}
           </strong>
           <small>
             {days > 0 ? "Coming soon" : days === 0 ? "Out today" : "Released"} ·{" "}

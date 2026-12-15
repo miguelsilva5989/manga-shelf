@@ -215,6 +215,9 @@ select:focus-visible {
   box-shadow: inset 0 0 0 1px #20111012;
   border-radius: inherit;
 }
+.jacket[data-art-book] img {
+  object-fit: contain;
+}
 .jacket img {
   width: 100%;
   height: 100%;

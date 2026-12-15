@@ -177,7 +177,7 @@ func (s *shelf) downloadArtwork(ctx context.Context) error {
  LEFT JOIN LATERAL (
    SELECT entry->>'cover' AS url, entry->>'isbn' AS code
    FROM jsonb_array_elements(c.report->'releases') entry
-   WHERE entry->>'number'=v.volume AND (v.isbn='' OR v.isbn=entry->>'isbn') LIMIT 1
+   WHERE coalesce(entry->>'volume',entry->>'number')=regexp_replace(v.volume,'[[:space:]]*[-–—][[:space:]]*','-') AND (v.isbn='' OR v.isbn=entry->>'isbn') LIMIT 1
  ) r ON true
  WHERE v.cover IS NULL AND (v.next_lookup IS NULL OR v.next_lookup<=now())
  AND (v.artwork IS NULL OR (v.artwork_url LIKE 'https://covers.openlibrary.org/%'

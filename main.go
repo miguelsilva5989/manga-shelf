@@ -206,6 +206,7 @@ func (s *shelf) list(ctx context.Context) ([]Book, error) {
 				return nil, err
 			}
 		}
+		b.Standalone = b.Volume == ""
 		books = append(books, b)
 	}
 	return books, rows.Err()

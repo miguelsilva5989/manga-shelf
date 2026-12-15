@@ -19,6 +19,13 @@ type printChoice struct {
 	Subtitle string `json:"subtitle,omitempty"`
 }
 
+// https://www.penguinrandomhouse.com/books/737741/
+var stalkerArt = Book{Title: "The Art of S.T.A.L.K.E.R. 2: Heart of Chornobyl", Kind: "Art book", Edition: "Dark Horse Books", Language: "en", Binding: "Hardcover", Standalone: true, ISBN: "9781506739601"}
+
+func artQuery(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(slug(s), "-", ""), "chernobyl", "chornobyl")
+}
+
 // https://yenpress.com/series/lord-of-mysteries
 var mysterySeries = Book{Title: "Lord of Mysteries", Edition: "Yen On", Language: "en", Kind: "Novel", Binding: "Paperback"}
 var mysteryVolumes = []struct{ volume, subtitle, isbn string }{
@@ -37,6 +44,10 @@ var printQuery = strings.NewReplacer(
 func printChoices(title, lang string) []printChoice {
 	if lang != "en" {
 		return nil
+	}
+	compact := artQuery(title)
+	if compact == stalkerArt.ISBN || (len(compact) >= 6 && (strings.HasPrefix(compact, "theartofst") || strings.HasPrefix(compact, "artofst") || strings.HasPrefix(compact, "stalk") || strings.HasPrefix(compact, "heartofch")) && strings.Contains(artQuery(stalkerArt.Title), compact)) {
+		return []printChoice{{Book: stalkerArt}}
 	}
 	q := printQuery.Replace(title)
 	const series = "lord of mysteries"
@@ -130,7 +141,13 @@ func suggestions(result jacketResult, title, lang string) []Book {
 			}
 			b.Kind = catalogType(e.Title, b.Edition, d.Subject)
 			name := strings.TrimSuffix(proseSuffix.ReplaceAllString(standardNumber(e.Title), ""), " (comic)")
-			if m := coverSuffix.FindStringSubmatch(name); m != nil {
+			if b.Kind == "Art book" {
+				parseArtBook(&b)
+				b.Volume = ""
+			} else if m := rangeTitle.FindStringSubmatch(name); m != nil {
+				b.Title = m[1]
+				b.Volume = volumeKey(m[2])
+			} else if m := coverSuffix.FindStringSubmatch(name); m != nil {
 				b.Title = m[1]
 			} else if b.Kind == "Book" || b.Kind == "Novel" {
 				b.Standalone = true

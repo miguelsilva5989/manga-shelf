@@ -20,10 +20,12 @@ export const kinds = [
   "Light novel",
   "Novel",
   "Book",
+  "Art book",
   "Comic",
   "Other",
 ];
 export type Release = {
+  volume?: string;
   usd?: number;
   number: number;
   date: string;
@@ -68,7 +70,7 @@ export type Draft = Book & {
   catalogISBN?: string;
 };
 export const standaloneLabel = (b: Book) =>
-  ["Novel", "Light novel", "Book"].includes(b.kind || "")
+  ["Novel", "Light novel", "Book", "Art book"].includes(b.kind || "")
     ? "Standalone"
     : "One-shot";
 export const blank = (): Book => ({
@@ -79,7 +81,11 @@ export const blank = (): Book => ({
 });
 export const normal = (s: string) =>
   s.trim().replace(/\s+/g, " ").toLowerCase();
-export const vol = (s: string) => normal(s).replace(/^0+(?=\d+$)/, "");
+export const vol = (s: string) =>
+  normal(s)
+    .replace(/^0+(?=\d+$)/, "")
+    .replace(/^(\d+)\s*[-–—]\s*(\d+)$/, "$1-$2");
+export const releaseVolume = (v: Release) => v.volume || String(v.number);
 export const series = (b: Book) =>
   JSON.stringify([
     normal(b.title),
@@ -119,16 +125,20 @@ export function group(books: Book[]) {
     const gaps: number[] = [];
     for (let n = 1; n < Math.max(0, ...numbers); n++)
       if (!numbers.has(n)) gaps.push(n);
+    const ownedVolumes = new Set(
+      items.map((b) => vol(b.volume)).filter(Boolean),
+    );
     const saved = items.find((b) => b.report)?.report;
     // A changed ISBN can identify a different print run. Require a fresh check.
     const report =
-      numbers.size > 0 &&
+      ownedVolumes.size > 0 &&
       saved &&
       !items.some(
         (b) =>
           b.isbn &&
           saved.releases.some(
-            (v) => v.number === Number(b.volume) && v.isbn && v.isbn !== b.isbn,
+            (v) =>
+              releaseVolume(v) === vol(b.volume) && v.isbn && v.isbn !== b.isbn,
           ),
       )
         ? saved
@@ -140,9 +150,11 @@ export function group(books: Book[]) {
     const upcoming =
       report?.releases.filter(
         (v) =>
-          !v.published && v.date > report.checked && !numbers.has(v.number),
+          !v.published &&
+          v.date > report.checked &&
+          !ownedVolumes.has(releaseVolume(v)),
       ) ?? [];
-    const missing = released.filter((v) => !numbers.has(v.number));
+    const missing = released.filter((v) => !ownedVolumes.has(releaseVolume(v)));
     const possibleGaps = gaps.filter(
       (n) => !report?.releases.some((v) => v.number === n),
     );
@@ -196,7 +208,7 @@ export function ranges(numbers: number[]) {
 
 // Match against this library during review, before duplicate detection. Leave
 // ambiguous labels and translated editions for the owner to resolve.
-const catalogName = (s: string) =>
+export const catalogName = (s: string) =>
   normal(s)
     .replaceAll("×", "x")
     .replace(/[^\p{L}\p{N}]/gu, "");
@@ -219,7 +231,7 @@ export function matchScan(scan: Book, library: Collection[]): Book {
     )
       return false;
     const entry = report?.releases.find(
-      (v) => String(v.number) === vol(scan.volume),
+      (v) => releaseVolume(v) === vol(scan.volume),
     );
     if (scan.isbn && entry?.isbn) return scan.isbn === entry.isbn;
     if (!scan.language) return false;
@@ -255,9 +267,7 @@ export function matchScan(scan: Book, library: Collection[]): Book {
 export function ownedRelease(code: string, library: Collection[]) {
   const candidates = library.flatMap((g) => {
     const numbers = new Set(
-      g.report?.releases
-        .filter((r) => r.isbn === code)
-        .map((r) => String(r.number)),
+      g.report?.releases.filter((r) => r.isbn === code).map(releaseVolume),
     );
     return g.items.filter((b) => !b.isbn && numbers.has(vol(b.volume)));
   });
@@ -284,7 +294,7 @@ export function isbnTargets(draft: Draft, library: Collection[]) {
     );
     if (!saved) return [];
     const expected = g.report?.releases.find(
-      (v) => String(v.number) === vol(saved.volume),
+      (v) => releaseVolume(v) === vol(saved.volume),
     )?.isbn;
     const conflict = !!expected && expected !== draft.isbn;
     const bindingDiff =

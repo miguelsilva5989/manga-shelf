@@ -8,6 +8,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import {
+  releaseVolume,
   api,
   languages,
   validCode,
@@ -115,7 +116,7 @@ function OrderLink({
             rel="noopener noreferrer"
             aria-label={
               "Find volume " +
-              entry.number +
+              releaseVolume(entry) +
               " in " +
               language +
               " on " +
@@ -159,7 +160,7 @@ export function ShoppingOptions({
       >
         {options.map((v) => (
           <option value={v.number} key={v.number}>
-            Vol. {v.number} · {language}
+            Vol. {releaseVolume(v)} · {language}
             {group.upcoming.includes(v) ? " · Upcoming" : ""}
           </option>
         ))}
@@ -277,7 +278,8 @@ export function ReleaseTray({
                   rel="noreferrer"
                   title={"View " + group.report?.source + " listing"}
                 >
-                  <strong>{book.title}</strong> <b>Vol. {entry.number}</b>
+                  <strong>{book.title}</strong>{" "}
+                  <b>Vol. {releaseVolume(entry)}</b>
                 </a>
                 <span>
                   {info.mature && (

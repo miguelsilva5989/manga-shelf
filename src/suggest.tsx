@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { LibraryBig, Globe } from "lucide-react";
-import { api, normal, languages, type Book, type Collection } from "./books";
+import {
+  api,
+  normal,
+  catalogName,
+  languages,
+  type Book,
+  type Collection,
+} from "./books";
 
 type Suggestion = Book & { subtitle?: string };
 
@@ -21,7 +28,9 @@ export function TitleSuggestions({
     .map((g) => g.first)
     .filter(
       (b) =>
-        normal(b.title).includes(query) &&
+        (normal(b.title).includes(query) ||
+          (!!catalogName(query) &&
+            catalogName(b.title).includes(catalogName(query)))) &&
         (!book.language || book.language === b.language),
     )
     .slice(0, 4);
