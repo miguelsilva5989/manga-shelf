@@ -264,7 +264,6 @@
   margin-left: 0;
 }
 .wish-list,
-.wish-list article,
 .wish-head,
 .suggest-row,
 .review-wish {
@@ -283,11 +282,23 @@
   margin-top: 5px;
 }
 .wish-list article {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  column-gap: 16px;
   border-top: 1px solid var(--line);
-  padding-top: 12px;
-  flex-wrap: wrap;
+  padding-top: 14px;
 }
-.wish-list article > div,
+.wish-list article .pick-cover {
+  grid-row: span 2;
+  width: 100%;
+}
+.wish-details {
+  align-self: center;
+}
+.wish-details strong {
+  font: 750 17px var(--display);
+}
+.wish-details,
 .wish-head .search {
   flex: 1;
   min-width: 0;
@@ -328,11 +339,31 @@
   justify-content: flex-end;
 }
 .pick-actions button.wish-button {
-  margin-left: auto;
   padding-inline: 9px;
 }
 .pick-actions {
   gap: 6px;
+  justify-content: flex-end;
+}
+.book-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin-right: auto;
+}
+.book-links a {
+  min-height: 36px;
+  white-space: nowrap;
+  font-weight: 600;
+  text-decoration-color: var(--line);
+}
+.book-links a:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+.book-links svg {
+  color: var(--soft);
 }
 @media (max-width: 760px) {
   .discover-tools {
@@ -352,18 +383,41 @@
     left: 8px;
     width: 14px;
   }
-  .wish-list article > div {
-    flex-basis: 100%;
-  }
-  .wish-list article .icon {
-    margin-left: auto;
+  .wish-list article {
+    grid-template-columns: 62px minmax(0, 1fr);
+    column-gap: 10px;
   }
 }
-@media (max-width: 540px) {
-  .pick-actions a {
-    width: 100%;
+@media (max-width: 620px) {
+  .picks article > div:not(.pick-cover) {
+    display: contents;
   }
-  .pick-actions button.wish-button {
-    margin-left: 0;
+  .picks article {
+    row-gap: 0;
+  }
+  .picks article .pick-cover {
+    grid-row: span 3;
+  }
+  .picks article h3 {
+    font-size: 17px;
+  }
+  .pick-actions {
+    grid-column: 1 / -1;
+  }
+  .wish-list article .pick-cover {
+    grid-row: auto;
+  }
+  .pick-actions .book-links {
+    flex: 1 0 100%;
+    gap: 0 12px;
+  }
+  .pick-actions a {
+    min-height: 40px;
+  }
+  .wish-list .pick-actions button.icon {
+    padding: 8px;
+  }
+  .pick-actions button:first-of-type {
+    margin-right: auto;
   }
 }

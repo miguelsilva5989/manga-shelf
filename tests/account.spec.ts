@@ -25,7 +25,13 @@ test("hosted sign-in, session revocation, password change and logout", async ({
   await expect(
     page.getByRole("heading", { name: /Welcome back/ }),
   ).toBeVisible();
-  for (const path of ["books", "books/1/cover", "isbn/9781974761586"]) {
+  for (const path of [
+    "books",
+    "books/1/cover",
+    "isbn/9781974761586",
+    "wishlist",
+    "wishlist/1/cover",
+  ]) {
     expect((await request.get("/api/" + path)).status()).toBe(401);
   }
   expect(

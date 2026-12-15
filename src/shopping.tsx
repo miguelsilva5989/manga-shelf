@@ -1,12 +1,7 @@
+import { StoreLinks } from "./store-links";
 import { profile } from "./discover";
 import { useState } from "react";
-import {
-  ArrowUpRight,
-  CalendarDays,
-  ChevronDown,
-  ShoppingBag,
-  BookOpen,
-} from "lucide-react";
+import { CalendarDays, ChevronDown, BookOpen } from "lucide-react";
 import {
   releaseVolume,
   api,
@@ -80,63 +75,6 @@ export function StoreSettings({
   );
 }
 
-function OrderLink({
-  entry,
-  language,
-  region,
-}: {
-  entry: Release;
-  language: string;
-  region: string;
-}) {
-  if (!language || !validCode(entry.isbn)) return null;
-  const shops = [
-    {
-      name: "Amazon." + region,
-      url: "https://www.amazon." + region + "/s?k=" + entry.isbn,
-    },
-    {
-      name: "Libristo",
-      url:
-        "https://www.google.com/search?" +
-        new URLSearchParams({ q: "site:libristo.es " + entry.isbn }),
-    },
-  ];
-  return (
-    <>
-      {shops.map(({ name, url }) => {
-        const hint =
-          name === "Libristo" ? " · Google search on Libristo.es" : "";
-        return (
-          <a
-            key={name}
-            className="order-link"
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={
-              "Find volume " +
-              releaseVolume(entry) +
-              " in " +
-              language +
-              " on " +
-              name +
-              " by ISBN " +
-              entry.isbn +
-              hint
-            }
-            title={language + " · ISBN " + entry.isbn + hint}
-          >
-            <ShoppingBag />
-            {name}
-            <ArrowUpRight />
-          </a>
-        );
-      })}
-    </>
-  );
-}
-
 export function ShoppingOptions({
   group,
   region,
@@ -165,7 +103,7 @@ export function ShoppingOptions({
           </option>
         ))}
       </select>
-      <OrderLink entry={entry} language={language} region={region} />
+      <StoreLinks entry={entry} language={language} region={region} />
       <span>ISBN {entry.isbn}</span>
     </div>
   );
@@ -300,7 +238,7 @@ export function ReleaseTray({
                       },
                     )}
                   </time>
-                  <OrderLink
+                  <StoreLinks
                     entry={entry}
                     region={region}
                     language={language}

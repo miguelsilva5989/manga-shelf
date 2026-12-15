@@ -790,6 +790,7 @@ function Library({
       </main>
       {showWishlist && (
         <Wishlist
+          region={region}
           wishes={wishes}
           close={() => setShowWishlist(false)}
           search={() => {
@@ -804,6 +805,7 @@ function Library({
       )}
       {discovery && (
         <Discover
+          region={region}
           wishes={wishes}
           groups={groups}
           seed={discovery === "all" ? undefined : discovery}

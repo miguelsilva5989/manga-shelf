@@ -116,6 +116,7 @@ func main() {
 	api.HandleFunc("PUT /api/marketplace", s.marketplace)
 	api.HandleFunc("GET /api/books", s.library)
 	api.HandleFunc("GET /api/wishlist", s.wishes)
+	api.HandleFunc("GET /api/wishlist/{id}/cover", s.wishCover)
 	api.HandleFunc("POST /api/wishlist", s.addWish)
 	api.HandleFunc("DELETE /api/wishlist/{id}", s.removeWish)
 	api.HandleFunc("PUT /api/valuation", s.saveValuation)

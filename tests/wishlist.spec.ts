@@ -35,6 +35,16 @@ test("mature romantic comedy uses tone, not just age or fantasy", async ({
   await expect(select).toHaveValue("Mature");
   await expect(dialog.getByRole("article").first()).toContainText("Sex comedy");
   await expect(dialog).not.toContainText("Dorohedoro");
+  const pick = dialog.getByRole("article").first();
+  await expect(pick.getByRole("link", { name: /on Amazon/ })).toHaveAttribute(
+    "href",
+    /^https:\/\/www\.amazon\.[a-z.]+\/s\?k=9781648277856$/,
+  );
+  await expect(pick.getByRole("link", { name: /on Libristo/ })).toHaveAttribute(
+    "href",
+    "https://www.google.com/search?q=site%3Alibristo.es+9781648277856",
+  );
+  await expect(pick.getByRole("link", { name: /Publisher/ })).toBeVisible();
   await expect(dialog).not.toContainText("Hell’s Paradise");
   await expect(dialog).not.toContainText("Kaguya-sama");
   await dialog
@@ -115,4 +125,92 @@ test("search result can be wished, reviewed and owned without a duplicate or pre
       for (const b of await get(path))
         await request.delete("/api/" + path + "/" + b.id, { headers });
   }
+});
+
+test("wishlist art and shopping follow the saved edition and marketplace", async ({
+  page,
+}) => {
+  const entries = [
+    {
+      id: 502,
+      title: "I Don’t Know, Yoshida",
+      volume: "1",
+      edition: "Ghost Ship",
+      language: "en",
+      isbn: "9798897655687",
+      kind: "Manga",
+    },
+    {
+      id: 503,
+      title: "Pluma & tinta",
+      volume: "3",
+      edition: "Editorial",
+      language: "es",
+      binding: "Hardcover",
+      isbn: "",
+      kind: "Manga",
+    },
+    {
+      id: 504,
+      title: "A series",
+      volume: "",
+      edition: "",
+      language: "",
+      isbn: "",
+      kind: "Book",
+    },
+  ];
+  await page.route("**/api/wishlist", (route) =>
+    route.fulfill({ json: entries }),
+  );
+  await page.route("**/api/marketplace", (route) =>
+    route.fulfill({ json: { region: "co.uk" } }),
+  );
+  await page.route("**/api/wishlist/*/cover", (route) =>
+    route.request().url().endsWith("/502/cover")
+      ? route.fulfill({
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"></svg>',
+        })
+      : route.fulfill({ status: 404 }),
+  );
+  await page.goto("/");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.getByRole("button", { name: /^Wishlist/ }).click();
+  const dialog = page.getByRole("dialog"),
+    rows = dialog.getByRole("article");
+  const cover = rows.first().getByRole("img", { name: /Yoshida cover/ });
+  await expect(cover).toHaveAttribute("src", "/api/wishlist/502/cover");
+  await expect
+    .poll(() => cover.evaluate((img) => (img as HTMLImageElement).naturalWidth))
+    .toBe(100);
+  await expect(rows.nth(1).getByLabel("Cover unavailable")).toBeVisible();
+  for (const [i, search] of [
+    "9798897655687",
+    "Pluma & tinta Vol. 3 Spanish Editorial Hardcover",
+    "A series",
+  ].entries()) {
+    const amazon = rows.nth(i).getByRole("link", { name: /on Amazon.co.uk/ });
+    const libristo = rows.nth(i).getByRole("link", { name: /on Libristo/ });
+    await expect(amazon).toHaveAttribute(
+      "href",
+      "https://www.amazon.co.uk/s?" + new URLSearchParams({ k: search }),
+    );
+    await expect(libristo).toHaveAttribute(
+      "href",
+      "https://www.google.com/search?" +
+        new URLSearchParams({ q: "site:libristo.es " + search }),
+    );
+    for (const link of [amazon, libristo])
+      await expect(link).toHaveAttribute("target", "_blank");
+  }
+  for (const width of [320, 390, 768, 1300]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+  }
+  await page.getByLabel("Filter wishlist").fill("Yoshida");
+  await expect(rows).toHaveCount(1);
+  await expect(cover).toBeVisible();
 });

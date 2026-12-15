@@ -1,3 +1,4 @@
+import { StoreLinks } from "./store-links";
 import { WishButton, type Wishes } from "./wishlist";
 import { useState } from "react";
 import {
@@ -261,6 +262,7 @@ function PickCover({ book }: { book: Pick }) {
   );
 }
 export function Discover({
+  region,
   groups,
   seed,
   wishes,
@@ -269,6 +271,7 @@ export function Discover({
   add,
 }: {
   groups: Collection[];
+  region: string;
   seed?: Book;
   wishes: Wishes;
   age: string;
@@ -371,9 +374,12 @@ export function Discover({
               </div>
               <p>{b.description}</p>
               <div className="pick-actions">
-                <a href={b.url} rel="noreferrer" target="_blank">
-                  Publisher <ArrowUpRight />
-                </a>
+                <div className="book-links">
+                  <a href={b.url} rel="noreferrer" target="_blank">
+                    Publisher <ArrowUpRight />
+                  </a>
+                  <StoreLinks entry={pickBook(b)} region={region} />
+                </div>
                 <WishButton wishes={wishes} book={pickBook(b)} compact />
                 <button onClick={() => add(pickBook(b))}>
                   <Plus />

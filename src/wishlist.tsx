@@ -1,5 +1,6 @@
+import { StoreLinks } from "./store-links";
 import { useEffect, useState } from "react";
-import { Heart, Check, Plus, Trash2, Search } from "lucide-react";
+import { Heart, Check, Plus, Trash2, Search, BookOpen } from "lucide-react";
 import {
   api,
   series,
@@ -114,7 +115,26 @@ export function WishButton({
     </button>
   );
 }
+function WishCover({ book }: { book: Book }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="pick-cover">
+      {failed ? (
+        <BookOpen aria-label="Cover unavailable" />
+      ) : (
+        <img
+          src={"/api/wishlist/" + book.id + "/cover"}
+          alt={book.title + " cover"}
+          loading="lazy"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </div>
+  );
+}
+
 export function Wishlist({
+  region,
   wishes,
   close,
   review,
@@ -122,6 +142,7 @@ export function Wishlist({
 }: {
   wishes: Wishes;
   close: () => void;
+  region: string;
   review: (b: Book) => void;
   search: () => void;
 }) {
@@ -157,7 +178,8 @@ export function Wishlist({
         )}
         {items.map((b) => (
           <article key={b.id}>
-            <div>
+            <WishCover book={b} />
+            <div className="wish-details">
               <strong>{b.title}</strong>
               <p>
                 {[
@@ -175,18 +197,23 @@ export function Wishlist({
                   .join(" · ")}
               </p>
             </div>
-            <button onClick={() => review({ ...b, id: undefined })}>
-              <Plus />
-              Review &amp; add
-            </button>
-            <button
-              className="icon"
-              aria-label={"Remove from wishlist · " + b.title}
-              disabled={wishes.busy}
-              onClick={() => wishes.save(b, true)}
-            >
-              <Trash2 />
-            </button>
+            <div className="pick-actions">
+              <div className="book-links">
+                <StoreLinks entry={b} region={region} />
+              </div>
+              <button onClick={() => review({ ...b, id: undefined })}>
+                <Plus />
+                Review &amp; add
+              </button>
+              <button
+                className="icon"
+                aria-label={"Remove from wishlist · " + b.title}
+                disabled={wishes.busy}
+                onClick={() => wishes.save(b, true)}
+              >
+                <Trash2 />
+              </button>
+            </div>
           </article>
         ))}
       </div>
