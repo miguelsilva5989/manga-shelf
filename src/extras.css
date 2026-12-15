@@ -176,13 +176,21 @@
   margin-top: 12px;
 }
 .release-alert {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
   border-radius: 14px;
-  padding: 12px 14px;
+  padding: 10px 12px;
   background: var(--quiet);
   border: 1px solid var(--line);
 }
 .release-alert[data-unread="true"] {
   border-left: 4px solid var(--accent);
+  padding-left: 9px;
+}
+.release-alert strong span {
+  white-space: nowrap;
 }
 .release-alert a {
   color: var(--red);

@@ -7,6 +7,7 @@ import {
   type Collection,
 } from "./books";
 import { Bell, BellOff } from "lucide-react";
+import { ReleaseArt } from "./shopping";
 
 export function releaseAlerts(groups: Collection[]) {
   const now = new Date();
@@ -172,18 +173,21 @@ export function Alerts({
           className="release-alert"
           data-unread={!seen.includes(id)}
         >
-          <strong>
-            {title} · Vol. {releaseVolume(entry)}
-          </strong>
-          <small>
-            {days > 0 ? "Coming soon" : days === 0 ? "Out today" : "Released"} ·{" "}
-            {entry.date} · {language}
-          </small>
-          {entry.url && (
-            <a href={entry.url} target="_blank" rel="noreferrer">
-              View listing ↗
-            </a>
-          )}
+          <ReleaseArt entry={entry} />
+          <div>
+            <strong>
+              {title} <span>· Vol. {releaseVolume(entry)}</span>
+            </strong>
+            <small>
+              {days > 0 ? "Coming soon" : days === 0 ? "Out today" : "Released"}{" "}
+              · {entry.date} · {language}
+            </small>
+            {entry.url && (
+              <a href={entry.url} target="_blank" rel="noreferrer">
+                View listing ↗
+              </a>
+            )}
+          </div>
         </div>
       ))}
     </section>

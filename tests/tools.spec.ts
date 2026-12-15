@@ -245,3 +245,69 @@ test("navbar groups library tools and achievements track separate editions", asy
   await expect(badge("Caught up")).toHaveCount(1);
   await expect(dialog.locator(".award[data-complete=false]")).toHaveCount(0);
 });
+
+test("release inbox shows the matching jacket, retries by ISBN and handles missing art", async ({
+  page,
+}) => {
+  const date = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const publisher = "https://dw9to29mmj727.cloudfront.net/products/";
+  const fallback =
+    "https://covers.openlibrary.org/b/isbn/9788467984484-M.jpg?default=false";
+  const books = ["en", "es", "fr"].map((language, i) => ({
+    id: i + 1,
+    title: "Same series",
+    language,
+    kind: "Manga",
+    volume: "1",
+    edition: "Print",
+    isbn: "",
+    report: {
+      source: "Catalog",
+      url: "https://example.org",
+      checked: date,
+      releases: [
+        {
+          number: 2,
+          date,
+          url: "https://example.org/" + language,
+          cover: i === 2 ? "" : publisher + language + ".jpg",
+          isbn: ["9781974769148", "9788467984484", ""][i],
+        },
+      ],
+    },
+  }));
+  await page.route("**/api/books", (route) => route.fulfill({ json: books }));
+  await page.route(publisher + "en.jpg", (route) =>
+    route.fulfill({ path: "public/192.png" }),
+  );
+  await page.route(publisher + "es.jpg", (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await page.route(fallback, (route) =>
+    route.fulfill({ path: "public/192.png" }),
+  );
+  await page.goto("/");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.getByLabel("Release notifications, 3 unread").click();
+  const alerts = page.locator(".release-alert");
+  await expect(
+    alerts.filter({ hasText: "English" }).locator("img"),
+  ).toHaveAttribute("src", publisher + "en.jpg");
+  const spanish = alerts.filter({ hasText: "Spanish" });
+  await expect(spanish.locator("img")).toHaveAttribute("src", fallback);
+  await expect(spanish.getByRole("link")).toHaveAttribute(
+    "href",
+    "https://example.org/es",
+  );
+  await expect(
+    alerts.filter({ hasText: "French" }).getByLabel("Cover unavailable"),
+  ).toBeVisible();
+  await page.getByText("Mark all read").click();
+  await expect(alerts.locator("img")).toHaveCount(2);
+  await page.setViewportSize({ width: 320, height: 680 });
+  expect(
+    await alerts.evaluateAll((rows) =>
+      rows.every((r) => r.scrollWidth <= r.clientWidth),
+    ),
+  ).toBe(true);
+});

@@ -109,26 +109,27 @@ export function ShoppingOptions({
   );
 }
 
-function ReleaseArt({ entry }: { entry: Release }) {
-  const [failed, setFailed] = useState("");
-  const cover =
-    entry.cover ||
-    (validCode(entry.isbn)
-      ? "https://covers.openlibrary.org/b/isbn/" +
+export function ReleaseArt({ entry }: { entry: Release }) {
+  const [failed, setFailed] = useState<string[]>([]);
+  const cover = [
+    entry.cover,
+    validCode(entry.isbn) &&
+      "https://covers.openlibrary.org/b/isbn/" +
         entry.isbn +
-        "-M.jpg?default=false"
-      : "");
+        "-M.jpg?default=false",
+  ].find((url) => url && !failed.includes(url));
   return (
     <span className="release-art">
-      {cover && failed !== cover ? (
+      {cover ? (
         <img
+          key={cover}
           alt=""
           src={cover}
           referrerPolicy="no-referrer"
-          onError={() => setFailed(cover)}
+          onError={() => setFailed((urls) => [...urls, cover])}
         />
       ) : (
-        <BookOpen />
+        <BookOpen aria-label="Cover unavailable" />
       )}
     </span>
   );
