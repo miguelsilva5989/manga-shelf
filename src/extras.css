@@ -351,3 +351,26 @@
     display: none;
   }
 }
+.isbn-match.notice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.isbn-match p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.isbn-target {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+.isbn-target button {
+  white-space: normal;
+  padding-inline: 8px;
+  min-height: 42px;
+}

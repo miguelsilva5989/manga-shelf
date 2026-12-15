@@ -900,3 +900,61 @@ test("release calendar and shopping retain each translation's ISBN when switchin
     tray.getByRole("button", { name: /Releasing soon/ }),
   ).toHaveAttribute("aria-expanded", "false");
 });
+
+test("only one series expands across groups, spines and gallery cards", async ({
+  page,
+}) => {
+  const books = [
+    {
+      id: 700,
+      title: "Maple",
+      volume: "1",
+      edition: "A",
+      kind: "Manga",
+      language: "en",
+      isbn: "",
+    },
+    {
+      id: 701,
+      title: "Pine",
+      volume: "1",
+      edition: "B",
+      kind: "Novel",
+      language: "es",
+      isbn: "",
+    },
+    {
+      id: 702,
+      title: "Oak",
+      volume: "3",
+      edition: "C",
+      kind: "Manga",
+      language: "en",
+      isbn: "",
+    },
+  ];
+  await page.route("**/api/books", (route) => route.fulfill({ json: books }));
+  await page.goto("/");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const card = (title: string) =>
+    page.locator(".collection-card").filter({ hasText: title });
+  const trigger = (title: string) => card(title).locator(".series-toggle");
+  await trigger("Maple").click();
+  await expect(card("Maple").locator(".series-body")).toBeVisible();
+  await trigger("Oak").click();
+  await expect(trigger("Maple")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".series-body")).toHaveCount(1);
+  await trigger("Pine").click();
+  await expect(trigger("Oak")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".series-body")).toHaveCount(1);
+  await page.getByLabel("Detailed cards").click();
+  await card("Maple")
+    .getByRole("button", { name: "Open volume 1 details" })
+    .click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger("Pine")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".series-body")).toHaveCount(1);
+  await trigger("Maple").click();
+  await expect(page.locator(".series-body")).toHaveCount(0);
+});

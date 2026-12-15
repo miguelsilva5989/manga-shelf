@@ -27,10 +27,13 @@ import { Modal } from "./modal";
 import { Barcode, PhotoPicker } from "./camera";
 import {
   api,
+  standaloneLabel,
   blank,
   group,
   matches,
   matchScan,
+  ownedRelease,
+  isbnTargets,
   validCode,
   normal,
   possible,
@@ -47,6 +50,7 @@ import "./density.css";
 import { ReleaseTray, StoreSettings } from "./shopping";
 import "./shopping.css";
 import "./extras.css";
+import { ISBNMatch } from "./isbn-match";
 import { TitleSuggestions } from "./suggest";
 import { CoverStatus } from "./covers";
 import { Login, Account, ThemeSwitch } from "./account";
@@ -292,6 +296,11 @@ function Library({
       review([owned], "barcode");
       return;
     }
+    const verified = ownedRelease(code, groups);
+    if (verified) {
+      review([{ ...verified, isbn: code }], "barcode");
+      return;
+    }
     void run("Looking up ISBN…", async (signal) => {
       const b = await api<Book>("isbn/" + code, {
         signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
@@ -355,6 +364,37 @@ function Library({
         ? "series and volume number"
         : "series title"
       : "volume number");
+  const targets =
+    (source === "barcode" || source === "manual") && drafts.length === 1
+      ? isbnTargets(drafts[0], groups)
+      : [];
+  function attachISBN(saved: Book, code: string) {
+    void run("Saving ISBN…", async (signal) => {
+      const { title, volume, edition, language, kind, binding } = saved;
+      await api("books/" + saved.id + "/isbn", {
+        method: "PUT",
+        body: JSON.stringify({
+          title,
+          volume,
+          edition,
+          language,
+          kind,
+          binding,
+          isbn: code,
+        }),
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+      });
+      if (signal.aborted) return;
+      open();
+      setMessage(
+        "ISBN added to " + title + (volume ? " · Vol. " + volume : ""),
+      );
+      void refresh().catch(() =>
+        setMessage("ISBN saved. Refresh to see the update."),
+      );
+    });
+  }
   function save() {
     void run("Saving volumes…", async (signal) => {
       if (source === "edit") {
@@ -693,7 +733,7 @@ function Library({
                     {drafts[0].title}
                     {drafts[0].volume
                       ? " · Vol. " + drafts[0].volume
-                      : " · One-shot"}
+                      : " · " + standaloneLabel(drafts[0])}
                   </p>
                   <Barcode onRead={returnToVolume} fillOnly />
                   <button className="link" onClick={() => setMode("isbnPhoto")}>
@@ -776,8 +816,34 @@ function Library({
                     </>
                   )}
                   {drafts.map((b, i) => {
-                    const owned = others(b).find((a) => matches(a, b));
+                    const owned =
+                      (b.isbn && others(b).find((a) => a.isbn === b.isbn)) ||
+                      others(b).find((a) => matches(a, b));
                     const dup = duplicate(b, i);
+                    const isbnMatch = targets.length ? (
+                      <ISBNMatch
+                        key={JSON.stringify([
+                          b.title,
+                          b.volume,
+                          b.isbn,
+                          b.edition,
+                          b.language,
+                          b.kind,
+                          b.binding,
+                          targets.map(({ saved, conflict }) => [
+                            saved.id,
+                            saved.title,
+                            saved.edition,
+                            saved.language,
+                            saved.binding,
+                            conflict,
+                          ]),
+                        ])}
+                        targets={targets}
+                        draft={b}
+                        attach={attachISBN}
+                      />
+                    ) : null;
                     const possibleMatch = others(b).find((a) => possible(a, b));
                     return (
                       <div key={i} className="draft">
@@ -795,13 +861,15 @@ function Library({
                             {b.uncertain && <small>Check result</small>}
                           </label>
                         )}
-                        {b.matched && !dup && (
+                        {b.matched && !dup && !targets.length && (
                           <div className="notice">
                             <Check />
                             Matched an existing series. Check the edition below.
                           </div>
                         )}
-                        {source === "barcode" && !dup && missingField ? (
+                        {targets.length ? (
+                          source === "barcode" && isbnMatch
+                        ) : source === "barcode" && !dup && missingField ? (
                           <div className="notice warning">
                             <CircleAlert />
                             ISBN found. Enter the {missingField} to add this
@@ -814,7 +882,9 @@ function Library({
                               ? "Already on your shelf"
                               : "Repeated in this scan"}{" "}
                             · {owned?.title || b.title}{" "}
-                            {b.volume ? "#" + b.volume : " · One-shot"}
+                            {b.volume
+                              ? "#" + b.volume
+                              : " · " + standaloneLabel(b)}
                           </div>
                         ) : possibleMatch ? (
                           <div className="notice warning">
@@ -853,7 +923,7 @@ function Library({
                             Volume
                             <input
                               placeholder={
-                                b.standalone ? "One-shot" : "Volume no."
+                                b.standalone ? standaloneLabel(b) : "Volume no."
                               }
                               disabled={b.standalone}
                               aria-invalid={
@@ -887,8 +957,8 @@ function Library({
                             change(i, { standalone: !b.standalone, volume: "" })
                           }
                         >
-                          {b.standalone && <Check />} One-shot · no volume
-                          number
+                          {b.standalone && <Check />} {standaloneLabel(b)} · no
+                          volume number
                         </button>
                         <label className="field">
                           Edition or publisher
@@ -991,6 +1061,7 @@ function Library({
                               )}
                           </div>
                         )}
+                        {source === "manual" && isbnMatch}
                       </div>
                     );
                   })}
@@ -1016,18 +1087,22 @@ function Library({
                         Scan again
                       </button>
                     )}
-                    <button
-                      className="primary"
-                      onClick={save}
-                      disabled={!chosen.length || !!incomplete || invalidIsbn}
-                    >
-                      {source === "edit" ? <Check /> : <Plus />}
-                      {source === "edit"
-                        ? "Save changes"
-                        : source === "shelf"
-                          ? "Add " + count(chosen.length, "volume")
-                          : "Add to shelf"}
-                    </button>
+                    {(!targets.length || chosen.length > 0) && (
+                      <button
+                        className="primary"
+                        onClick={save}
+                        disabled={!chosen.length || !!incomplete || invalidIsbn}
+                      >
+                        {source === "edit" ? <Check /> : <Plus />}
+                        {source === "edit"
+                          ? "Save changes"
+                          : source === "shelf"
+                            ? "Add " + count(chosen.length, "volume")
+                            : targets.length
+                              ? "Add separate book"
+                              : "Add to shelf"}
+                      </button>
+                    )}
                   </div>
                 </>
               )}

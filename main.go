@@ -120,6 +120,7 @@ func main() {
 	api.HandleFunc("POST /api/import", s.importBooks)
 	api.HandleFunc("POST /api/books", logOperation("save", s.save))
 	api.HandleFunc("PUT /api/books/{id}", s.update)
+	api.HandleFunc("PUT /api/books/{id}/isbn", s.attachISBN)
 	api.HandleFunc("DELETE /api/books/{id}", s.remove)
 	api.HandleFunc("PUT /api/books/{id}/collection", s.organize)
 	api.HandleFunc("POST /api/books/{id}/retry-cover", s.retryCover)
@@ -185,7 +186,7 @@ func (s *shelf) library(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, b)
 }
 func (s *shelf) list(ctx context.Context) ([]Book, error) {
-	rows, err := s.db.QueryContext(ctx, groupedBooks+`SELECT id,v.title,volume,v.edition,coalesce(nullif(g.effective,v.edition),''),isbn,v.language,v.kind,v.binding,coalesce(c.label,''),CASE WHEN v.cover IS NOT NULL THEN v.cover_version ELSE 0 END,v.artwork IS NOT NULL,
+	rows, err := s.db.QueryContext(ctx, groupedBooks+`SELECT id,v.title,volume,v.edition,coalesce(nullif(g.effective,v.edition),''),isbn,v.language,v.kind,v.binding,coalesce(c.label,''),CASE WHEN v.cover IS NOT NULL THEN v.cover_version ELSE 0 END,v.artwork IS NOT NULL, coalesce(v.artwork_url LIKE 'https://covers.openlibrary.org/%',false),
  CASE WHEN v.artwork IS NULL AND v.cover IS NULL AND v.next_lookup>now() THEN coalesce(nullif(v.lookup_issue,''),'unmatched') ELSE '' END, coalesce(extract(epoch from v.next_lookup)::bigint,0),
  CASE WHEN row_number() OVER (PARTITION BY lower(v.title),lower(g.effective),v.language,v.kind ORDER BY id DESC)=1 THEN c.report END
  FROM volumes v JOIN grouped g USING (id) LEFT JOIN collections c ON (lower(v.title),lower(g.effective),v.language,v.kind)=(c.title,c.edition,c.language,c.kind) ORDER BY id DESC`)
@@ -197,7 +198,7 @@ func (s *shelf) list(ctx context.Context) ([]Book, error) {
 	for rows.Next() {
 		var b Book
 		var data []byte
-		if err := rows.Scan(&b.ID, &b.Title, &b.Volume, &b.Edition, &b.Inferred, &b.ISBN, &b.Language, &b.Kind, &b.Binding, &b.Label, &b.Cover, &b.Artwork, &b.LookupIssue, &b.RetryAt, &data); err != nil {
+		if err := rows.Scan(&b.ID, &b.Title, &b.Volume, &b.Edition, &b.Inferred, &b.ISBN, &b.Language, &b.Kind, &b.Binding, &b.Label, &b.Cover, &b.Artwork, &b.FallbackArt, &b.LookupIssue, &b.RetryAt, &data); err != nil {
 			return nil, err
 		}
 		if len(data) > 0 {

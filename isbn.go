@@ -19,11 +19,15 @@ func standardNumber(title string) string {
 var numbered = regexp.MustCompile(`(?i)^(.+?)[\s,:#-]+(?:(?:vol(?:ume|umen)?|tomo|n[º°o]?)\.?\s*|#)?([0-9]{1,4})(?:\s*[:(,-].*)?$`)
 
 func fromTitle(title, edition, isbn string) Book {
-	b := Book{ISBN: isbn, Edition: edition, Title: title}
+	b := Book{ISBN: isbn, Edition: edition, Title: title, Kind: catalogType(title, edition, nil)}
 	if m := numbered.FindStringSubmatch(standardNumber(title)); m != nil {
 		b.Title = m[1]
 		b.Volume = m[2]
 	}
+	if b.Kind == "Book" && len(edition) == 0 {
+		b.Kind = "Manga"
+	}
+	b.Standalone = b.Volume == "" && (b.Kind == "Novel" || b.Kind == "Book")
 	b.normalize()
 	return b
 }
@@ -59,6 +63,7 @@ func (s *shelf) lookup(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
+		canonicalEdition(&b)
 		reply(w, 200, b)
 		return
 	}
@@ -79,6 +84,7 @@ func (s *shelf) lookup(w http.ResponseWriter, r *http.Request) {
 					if languages[v.Language] != "" {
 						b.Language = v.Language
 					}
+					canonicalEdition(&b)
 					reply(w, 200, b)
 					return
 				}

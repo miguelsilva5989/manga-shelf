@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import {
   api,
+  standaloneLabel,
   series,
   languages,
   vol,
@@ -300,7 +301,7 @@ function Transfer({
           <ol>
             {selected.items.slice(0, 5).map((b, i) => (
               <li key={i}>
-                {b.title} · {b.volume ? "Vol. " + b.volume : "One-shot"}
+                {b.title} · {b.volume ? "Vol. " + b.volume : standaloneLabel(b)}
               </li>
             ))}
           </ol>

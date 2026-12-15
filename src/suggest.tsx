@@ -66,11 +66,11 @@ export function TitleSuggestions({
   const display = (b: Book, own: boolean) => (
     <button
       type="button"
-      key={b.id || b.title}
+      key={b.id || JSON.stringify([b.title, b.kind, b.edition, b.language])}
       onClick={() => {
         const standalone = own
           ? !b.volume
-          : /^(look back|goodbye?,? eri)$/i.test(b.title);
+          : (b.standalone ?? /^(look back|goodbye?,? eri)$/i.test(b.title));
         choose({
           title: b.title,
           edition: b.inferred || b.edition,

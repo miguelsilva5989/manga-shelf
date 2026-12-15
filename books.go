@@ -65,6 +65,7 @@ type Book struct {
 	LookupIssue string  `json:"lookupIssue,omitempty"`
 	RetryAt     int64   `json:"retryAt,omitempty"`
 	Standalone  bool    `json:"standalone"`
+	FallbackArt bool    `json:"fallbackArt,omitempty"`
 	Artwork     bool    `json:"artwork,omitempty"`
 	ID          int64   `json:"id,omitempty"`
 	Title       string  `json:"title"`
@@ -105,7 +106,7 @@ func (b *Book) normalize() bool {
 		return false
 	}
 	switch b.Kind {
-	case "Manga", "Manhwa", "Manhua", "Light novel", "Comic", "Other":
+	case "Manga", "Manhwa", "Manhua", "Light novel", "Novel", "Book", "Comic", "Other":
 	default:
 		return false
 	}
@@ -248,6 +249,34 @@ func (s *shelf) organize(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil || tx.Commit() != nil {
 		problem(w, 409, "Could not save this collection.")
+		return
+	}
+	reply(w, 200, true)
+}
+
+// A scan may fill a blank ISBN. Match the reviewed row again at write time so
+// another device's changes survive, including a newer ISBN or edition edit.
+func (s *shelf) attachISBN(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	var b Book
+	if err != nil || json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&b) != nil || !validISBN(b.ISBN) || b.Title == "" {
+		problem(w, 400, "Check the book and its ISBN-13.")
+		return
+	}
+	result, err := s.db.ExecContext(r.Context(), `UPDATE volumes SET isbn=$1,next_lookup=NULL,lookup_issue=''
+ WHERE id=$2 AND isbn='' AND (title,volume,edition,language,kind,binding)=($3,$4,$5,$6,$7,$8)`,
+		b.ISBN, id, b.Title, b.Volume, b.Edition, b.Language, b.Kind, b.Binding)
+	if err != nil {
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) && pg.Code == "23505" {
+			problem(w, 409, "Another book already has this ISBN. Refresh your shelf.")
+			return
+		}
+		problem(w, 500, "Could not save this ISBN.")
+		return
+	}
+	if n, _ := result.RowsAffected(); n != 1 {
+		problem(w, 409, "This book changed or already has an ISBN. Refresh your shelf and scan again.")
 		return
 	}
 	reply(w, 200, true)

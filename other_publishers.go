@@ -63,7 +63,7 @@ func prhEntries(title, page string) []Release {
 	seen := map[int]bool{}
 	hardcover := strings.HasSuffix(title, "-deluxe")
 	for _, m := range prhBook.FindAllStringSubmatch(page, -1) {
-		parts := coverSuffix.FindStringSubmatch(html.UnescapeString(m[1]))
+		parts := coverSuffix.FindStringSubmatch(omnibusParts.ReplaceAllString(html.UnescapeString(m[1]), ""))
 		if parts == nil || slug(parts[1]) != title {
 			continue
 		}
@@ -74,12 +74,13 @@ func prhEntries(title, page string) []Release {
 		seen[n] = true
 		result = append(result, Release{Number: n, ISBN: m[2], URL: prh + m[4], hardcover: hardcover})
 	}
+	printDates(page, result)
 	return result
 }
 
 // PRH uses opaque series IDs. Its series pages show only a selection of older
 // volumes, so supplement those pages with the individual print listings.
-func distributedBooks(ctx context.Context, title, edition string) (string, []Release) {
+func distributedBooks(ctx context.Context, title, edition, binding string) (string, []Release) {
 	var address string
 	var entries []Release
 	switch title {
@@ -120,7 +121,18 @@ func distributedBooks(ctx context.Context, title, edition string) (string, []Rel
 		}
 		return entries[0].URL, entries
 	default:
-		return "", nil
+		if title == "" || (edition != "kodansha" && edition != "kodansha-comics" && edition != "kodansha-usa") || (binding != "" && binding != "Paperback") {
+			return "", nil
+		}
+		if title == "the-fable-omnibus" {
+			address = prh + "/series/H5J/the-fable-omnibus/"
+		} else {
+			search := prh + "/search/" + title + "?q=" + strings.ReplaceAll(title, "-", "+")
+			address = distributorSeries(title, publisherPage(ctx, search))
+			if address == "" {
+				return "", nil
+			}
+		}
 	}
 	list := prhEntries(title, publisherPage(ctx, address))
 	if len(list) == 0 {

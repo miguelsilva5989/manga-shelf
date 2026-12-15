@@ -143,7 +143,7 @@ func publisherPage(ctx context.Context, address string) string {
 }
 
 func publisher(ctx context.Context, b Book, owned map[int]string, prior *Report, today string) *Report {
-	if b.Kind != "Manga" && !soloComic(b) {
+	if b.Kind != "Manga" && !soloComic(b) && !yenNovel(b) {
 		return nil
 	}
 	title := slug(b.Title)
@@ -152,9 +152,9 @@ func publisher(ctx context.Context, b Book, owned map[int]string, prior *Report,
 	var entries []Release
 	switch b.Language {
 	case "en":
-		if soloComic(b) {
+		if soloComic(b) || yenNovel(b) {
 			source, address = "Yen Press", listingURL(b)
-			entries = comicEntries(publisherPage(ctx, address))
+			entries = yenEditionEntries(b, publisherPage(ctx, address))
 			break
 		}
 		if title == "dan-da-dan" {
@@ -163,7 +163,12 @@ func publisher(ctx context.Context, b Book, owned map[int]string, prior *Report,
 		if title == "solo-leveling" || title == "solo-leveling-side-stories" {
 			return nil
 		}
-		if address, entries = distributedBooks(ctx, title, edition); len(entries) > 0 {
+		if title != "" && (edition == "ghost-ship" || strings.HasPrefix(edition, "seven-seas")) && (b.Binding == "" || b.Binding == "Paperback") {
+			source, address = "Seven Seas", sevenSeas+"/series/"+title+"/"
+			entries = seasEntries(title, publisherPage(ctx, address))
+			break
+		}
+		if address, entries = distributedBooks(ctx, title, edition, b.Binding); len(entries) > 0 {
 			source = distributor
 			break
 		}

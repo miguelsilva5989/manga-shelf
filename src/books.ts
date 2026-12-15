@@ -18,6 +18,8 @@ export const kinds = [
   "Manhwa",
   "Manhua",
   "Light novel",
+  "Novel",
+  "Book",
   "Comic",
   "Other",
 ];
@@ -46,6 +48,7 @@ export type Book = {
   report?: Report;
   cover?: number;
   artwork?: boolean;
+  fallbackArt?: boolean;
   lookupIssue?: string;
   retryAt?: number;
   standalone?: boolean;
@@ -58,6 +61,10 @@ export type Book = {
   uncertain?: boolean;
 };
 export type Draft = Book & { selected: boolean; matched?: boolean };
+export const standaloneLabel = (b: Book) =>
+  ["Novel", "Light novel", "Book"].includes(b.kind || "")
+    ? "Standalone"
+    : "One-shot";
 export const blank = (): Book => ({
   title: "",
   volume: "",
@@ -235,4 +242,55 @@ export function matchScan(scan: Book, library: Collection[]): Book {
     edition: first.inferred || first.edition,
     language: first.language,
   };
+}
+
+// A previously verified release can identify a book even when the ISBN
+// catalog has no title or lists a different subtitle.
+export function ownedRelease(code: string, library: Collection[]) {
+  const candidates = library.flatMap((g) => {
+    const numbers = new Set(
+      g.report?.releases
+        .filter((r) => r.isbn === code)
+        .map((r) => String(r.number)),
+    );
+    return g.items.filter((b) => !b.isbn && numbers.has(vol(b.volume)));
+  });
+  return candidates.length === 1 ? candidates[0] : undefined;
+}
+
+export function isbnTargets(draft: Draft, library: Collection[]) {
+  if (
+    !validCode(draft.isbn) ||
+    !draft.title.trim() ||
+    (!draft.volume.trim() && !draft.standalone) ||
+    library.some((g) => g.items.some((b) => b.isbn === draft.isbn))
+  )
+    return [];
+  const candidates = library.flatMap((g) => {
+    const saved = g.items.find(
+      (b) =>
+        !b.isbn &&
+        vol(b.volume) === vol(draft.volume) &&
+        (b.kind || "Manga") === (draft.kind || "Manga") &&
+        (normal(b.title) === normal(draft.title) ||
+          (catalogName(b.title) !== "" &&
+            catalogName(b.title) === catalogName(draft.title))),
+    );
+    if (!saved) return [];
+    const expected = g.report?.releases.find(
+      (v) => String(v.number) === vol(saved.volume),
+    )?.isbn;
+    const conflict = !!expected && expected !== draft.isbn;
+    const bindingDiff =
+      !!draft.binding && !!saved.binding && draft.binding !== saved.binding;
+    return [
+      {
+        saved,
+        conflict,
+        exact: matches(saved, draft) && !conflict && !bindingDiff,
+      },
+    ];
+  });
+  const exact = candidates.filter((c) => c.exact);
+  return exact.length === 1 ? exact : candidates;
 }

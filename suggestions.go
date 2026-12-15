@@ -22,8 +22,9 @@ func (s *shelf) suggest(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "Enter at least three characters and a supported language.")
 		return
 	}
-	// Without a subject or imprint constraint, general fiction outranks manga for short titles.
-	const filter = `(subject:manga OR subject:manhwa OR publisher:(viz OR kodansha OR yen OR "square enix" OR "seven seas" OR "dark horse" OR "ize press" OR ivrea OR norma))`
+	// Search exact titles across the whole catalog. Limit broad prefix matches
+	// to relevant subjects and publishers so unrelated results don't bury manga.
+	const filter = `(subject:manga OR subject:manhwa OR subject:fiction OR publisher:(viz OR kodansha OR yen OR "square enix" OR "seven seas" OR "dark horse" OR "ize press" OR ivrea OR norma))`
 	terms := strings.ReplaceAll(title, " ", " AND ")
 	// Avoid an expensive single-letter wildcard at the end of multiword titles.
 	last := title[strings.LastIndex(title, " ")+1:]
@@ -32,7 +33,8 @@ func (s *shelf) suggest(w http.ResponseWriter, r *http.Request) {
 	} else {
 		terms += "*"
 	}
-	params := url.Values{"q": {fmt.Sprintf("title:(%s) AND language:%s AND %s", terms, languages[lang], filter)}, "lang": {lang}, "fields": {"key,title,editions,editions.*"}, "limit": {"30"}}
+	query := fmt.Sprintf("(title:%q OR (title:(%s) AND %s)) AND language:%s", title, terms, filter, languages[lang])
+	params := url.Values{"q": {query}, "lang": {lang}, "fields": {"key,title,subject,editions,editions.title,editions.language,editions.publisher"}, "limit": {"30"}}
 	var result jacketResult
 	ok := catalog(r.Context(), "https://openlibrary.org/search.json?"+params.Encode(), &result)
 	books := suggestions(result, title, lang)
@@ -59,6 +61,7 @@ func suggestions(result jacketResult, title, lang string) []Book {
 		for _, name := range []string{"Look Back", "Goodbye, Eri"} {
 			add(Book{Title: name, Edition: "VIZ", Language: "en", Kind: "Manga", Standalone: true})
 		}
+		add(Book{Title: "Lord of Mysteries", Edition: "Yen On", Language: "en", Kind: "Novel", Binding: "Paperback"})
 		add(Book{Title: "Solo Leveling", Edition: "Ize Press", Language: "en", Kind: "Manhwa"})
 	}
 	for _, d := range result.Docs {
@@ -70,16 +73,14 @@ func suggestions(result jacketResult, title, lang string) []Book {
 			if len(e.Publisher) > 0 {
 				b.Edition = e.Publisher[0]
 			}
-			name := strings.TrimSuffix(standardNumber(e.Title), " (comic)")
+			b.Kind = catalogType(e.Title, b.Edition, d.Subject)
+			name := strings.TrimSuffix(proseSuffix.ReplaceAllString(standardNumber(e.Title), ""), " (comic)")
 			if m := coverSuffix.FindStringSubmatch(name); m != nil {
 				b.Title = m[1]
+			} else if b.Kind == "Book" || b.Kind == "Novel" {
+				b.Standalone = true
 			}
-			switch {
-			case strings.Contains(strings.ToLower(e.Title), "light novel"), slug(b.Edition) == "yen-on":
-				b.Kind = "Light novel"
-			case slug(b.Edition) == "ize-press", strings.EqualFold(b.Title, "Solo Leveling"):
-				b.Kind = "Manhwa"
-			}
+			canonicalEdition(&b)
 			// Series suggestions deliberately leave volume and ISBN up to the owner.
 			add(b)
 		}

@@ -18,8 +18,8 @@ var omnibusParts = regexp.MustCompile(`(?i) \(Vol\. \d+-\d+\)$`)
 
 func listingArt(b Book, page string) string {
 	title := slug(b.Title)
-	if soloComic(b) {
-		for _, r := range comicEntries(page) {
+	if yenListingSupported(b) {
+		for _, r := range yenEditionEntries(b, page) {
 			if strconv.Itoa(r.Number) == b.Volume && (b.ISBN == "" || b.ISBN == r.ISBN) {
 				return r.Cover
 			}
@@ -57,6 +57,9 @@ func listingURL(b Book) string {
 	title, ed := slug(b.Title), slug(b.Edition)
 	if soloComic(b) {
 		return yen + "/series/solo-leveling-comic"
+	}
+	if yenNovel(b) || yenManga(b) {
+		return yen + "/series/" + title
 	}
 	if title == "dan-da-dan" {
 		title = "dandadan"
@@ -104,7 +107,7 @@ func findJacket(ctx context.Context, b Book, fromReport string, cache map[string
 	if data := try(fromReport); len(data) > 0 {
 		return data, fromReport, ""
 	}
-	if validISBN(b.ISBN) && !soloComic(b) {
+	if validISBN(b.ISBN) && !yenListingSupported(b) {
 		if strings.HasPrefix(b.ISBN, "978") && b.Language == "en" && strings.HasPrefix(slug(b.Edition), "viz") {
 			urls = append(urls, "https://dw9to29mmj727.cloudfront.net/products/"+isbn10(b.ISBN)+".jpg")
 		}
@@ -124,7 +127,13 @@ func findJacket(ctx context.Context, b Book, fromReport string, cache map[string
 				return data, u, ""
 			}
 		}
-		if soloComic(b) || slug(b.Title) == "solo-leveling" {
+		if (yenNovel(b) || yenManga(b)) && validISBN(b.ISBN) {
+			u := isbnArt(b.ISBN)
+			if data := try(u); len(data) > 0 {
+				return data, u, ""
+			}
+		}
+		if yenListingSupported(b) || slug(b.Title) == "solo-leveling" {
 			if unavailable {
 				return nil, "", "unavailable"
 			}

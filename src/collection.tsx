@@ -1,7 +1,7 @@
 import { ShoppingOptions } from "./shopping";
 import { Modal } from "./modal";
 import { preparePhoto } from "./camera";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   ImagePlus,
   Languages,
@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import {
   api,
+  standaloneLabel,
   series,
   kinds,
   languages,
@@ -116,7 +117,10 @@ function Cover({ book, release }: { book: Book; release?: Release }) {
   const isbn = book.isbn || release?.isbn;
   const sources = [
     (book.cover || book.artwork) &&
-      "/api/books/" + book.id + "/cover?v=" + (book.cover || "catalog"),
+      "/api/books/" +
+        book.id +
+        "/cover?v=" +
+        (book.cover || (book.fallbackArt ? "fallback" : "catalog")),
     release?.cover,
     isbn &&
       "https://covers.openlibrary.org/b/isbn/" + isbn + "-M.jpg?default=false",
@@ -291,6 +295,7 @@ function CardScale({
   );
 }
 export function Collections(props: Props) {
+  const [expandedSeries, setExpandedSeries] = useState<string>();
   const [size, setSize] = usePreference("shelf-size", cardSizes, "medium");
   const [by, setBy] = usePreference("groupBy", groupNames, "kind");
   const [order, setOrder] = usePreference("shelf-sort", sortNames, "title");
@@ -384,6 +389,8 @@ export function Collections(props: Props) {
                 }),
             )}
             actions={props}
+            expandedSeries={expandedSeries}
+            setExpandedSeries={setExpandedSeries}
             dense={size === "tiny" || size === "small"}
           />
         ))}
@@ -397,7 +404,11 @@ function ShelfSection({
   layout,
   first,
   actions,
+  expandedSeries,
+  setExpandedSeries,
 }: {
+  expandedSeries?: string;
+  setExpandedSeries: (key?: string) => void;
   name: string;
   groups: Collection[];
   dense: boolean;
@@ -422,7 +433,16 @@ function ShelfSection({
       </h3>
       <div className="series-grid" hidden={closed}>
         {groups.map((g) => (
-          <Series dense={dense} key={series(g.first)} {...actions} group={g} />
+          <Series
+            dense={dense}
+            key={series(g.first)}
+            {...actions}
+            group={g}
+            expanded={expandedSeries === series(g.first)}
+            toggle={(open) =>
+              setExpandedSeries(open ? series(g.first) : undefined)
+            }
+          />
         ))}
       </div>
     </section>
@@ -454,7 +474,7 @@ function VolumeDetails({
   const entry = report?.releases.find((v) => v.number === Number(book.volume));
   return (
     <Modal
-      title={book.volume ? "Volume " + book.volume : "One-shot"}
+      title={book.volume ? "Volume " + book.volume : standaloneLabel(book)}
       close={close}
       wide
     >
@@ -536,17 +556,24 @@ function VolumeDetails({
 
 function Series({
   dense,
+  expanded,
+  toggle,
   group: g,
   region,
   refresh,
   edit,
   add,
   notify,
-}: Props & { group: Collection; dense: boolean }) {
+}: Props & {
+  group: Collection;
+  dense: boolean;
+  expanded: boolean;
+  toggle: (open: boolean) => void;
+}) {
   const [confirmPrevious, setConfirmPrevious] = useState("");
   const [selectedVolume, selectVolume] = useState<number>();
   const { first, items, missing, report, possibleGaps, released, upcoming } = g;
-  const [expanded, toggle] = useState(false);
+
   const button = useRef<HTMLButtonElement>(null);
   const inventory = useRef<HTMLDivElement>(null);
   const [detailId, setDetailId] = useState<number>();
@@ -570,6 +597,15 @@ function Series({
   const [confirm, setConfirm] = useState<number>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  useEffect(() => {
+    if (expanded) return;
+    setConfirmPrevious("");
+    setConfirm(undefined);
+    setDraft(undefined);
+    setError("");
+    selectVolume(undefined);
+    setDetailId(undefined);
+  }, [expanded]);
   const language = languages[first.language || ""];
   const prefix = "books/" + first.id;
   const release = (b: Book) =>
@@ -632,7 +668,7 @@ function Series({
   }
   const oneShot = items.every((b) => !b.volume);
   const owned = oneShot
-    ? "One-shot"
+    ? standaloneLabel(first)
     : items.length + (items.length === 1 ? " volume" : " volumes");
   const last = released.at(-1);
   const subtitle = missing.length
@@ -662,7 +698,6 @@ function Series({
             .join(" · ")}
           aria-expanded={expanded}
           onClick={() => {
-            setConfirmPrevious("");
             toggle(!expanded);
             // Keep the tapped row in reach when a card grows to full width.
             requestAnimationFrame(() => {
@@ -675,9 +710,6 @@ function Series({
               )
                 el.scrollIntoView({ block: "start" });
             });
-            setDraft(undefined);
-            setConfirm(undefined);
-            selectVolume(undefined);
           }}
         />
         <Cover book={latest} release={release(latest)} />
@@ -817,7 +849,9 @@ function Series({
                     aria-label={
                       b.volume
                         ? "View volume " + b.volume + " details"
-                        : "View one-shot details"
+                        : "View " +
+                          standaloneLabel(b).toLowerCase() +
+                          " details"
                     }
                     aria-haspopup="dialog"
                     onClick={() => openVolume(b)}
@@ -834,7 +868,7 @@ function Series({
                       aria-label={
                         b.volume
                           ? "Volume " + b.volume + " options"
-                          : "One-shot options"
+                          : standaloneLabel(b) + " options"
                       }
                       aria-expanded={selectedVolume === b.id}
                       onClick={() => {
@@ -845,7 +879,7 @@ function Series({
                       }}
                     >
                       <span>
-                        {b.volume ? "Vol. " + b.volume : "One-shot"}{" "}
+                        {b.volume ? "Vol. " + b.volume : standaloneLabel(b)}{" "}
                         <ChevronDown />
                       </span>
                     </button>
@@ -855,7 +889,7 @@ function Series({
                       <div>
                         {!dense && (
                           <strong>
-                            {b.volume ? "Vol. " + b.volume : "One-shot"}
+                            {b.volume ? "Vol. " + b.volume : standaloneLabel(b)}
                           </strong>
                         )}
                         <small>{b.isbn || release(b)?.isbn || "No ISBN"}</small>
@@ -898,7 +932,8 @@ function Series({
                                 aria-label={
                                   b.volume
                                     ? "Choose cover for volume " + b.volume
-                                    : "Choose cover for one-shot"
+                                    : "Choose cover for " +
+                                      standaloneLabel(b).toLowerCase()
                                 }
                                 disabled={!!busy}
                                 onChange={(e) => {
@@ -923,7 +958,7 @@ function Series({
                               aria-label={
                                 b.volume
                                   ? "Edit volume " + b.volume
-                                  : "Edit one-shot"
+                                  : "Edit " + standaloneLabel(b).toLowerCase()
                               }
                               onClick={() => edit(b)}
                             >
@@ -933,7 +968,7 @@ function Series({
                               aria-label={
                                 b.volume
                                   ? "Remove volume " + b.volume
-                                  : "Remove one-shot"
+                                  : "Remove " + standaloneLabel(b).toLowerCase()
                               }
                               onClick={() => setConfirm(b.id)}
                             >

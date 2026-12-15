@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -79,6 +78,7 @@ func fetchJacket(ctx context.Context, address string) []byte {
 type jacketIndex map[string][]string
 type jacketResult struct {
 	Docs []struct {
+		Subject  []string
 		Editions struct {
 			Docs []struct {
 				Title          string
@@ -169,10 +169,20 @@ func (s *shelf) artworkWorker(ctx context.Context) {
 	}
 }
 func (s *shelf) downloadArtwork(ctx context.Context) error {
-	rows, err := s.db.QueryContext(ctx, `SELECT v.id,v.title,v.volume,v.edition,v.isbn,v.language,v.kind,coalesce(c.report->'releases','[]'::jsonb)
+	// A title-search cover may arrive before the publisher report. Prefer a
+	// verified jacket for the same edition without ever discarding a custom photo.
+	rows, err := s.db.QueryContext(ctx, `SELECT v.id,v.title,v.volume,v.edition,v.isbn,v.language,v.kind,
+ coalesce(r.url,''),coalesce(r.code,''),v.artwork IS NOT NULL
  FROM volumes v LEFT JOIN collections c ON (lower(v.title),lower(v.edition),v.language,v.kind)=(c.title,c.edition,c.language,c.kind)
- WHERE v.cover IS NULL AND v.artwork IS NULL AND (v.next_lookup IS NULL OR v.next_lookup<=now())
- ORDER BY v.id DESC LIMIT 100`)
+ LEFT JOIN LATERAL (
+   SELECT entry->>'cover' AS url, entry->>'isbn' AS code
+   FROM jsonb_array_elements(c.report->'releases') entry
+   WHERE entry->>'number'=v.volume AND (v.isbn='' OR v.isbn=entry->>'isbn') LIMIT 1
+ ) r ON true
+ WHERE v.cover IS NULL AND (v.next_lookup IS NULL OR v.next_lookup<=now())
+ AND (v.artwork IS NULL OR (v.artwork_url LIKE 'https://covers.openlibrary.org/%'
+   AND c.report->>'source'<>'Open Library' AND r.url LIKE 'https://%' AND r.url NOT LIKE 'https://covers.openlibrary.org/%'))
+ ORDER BY (v.artwork IS NULL) DESC, v.id DESC LIMIT 100`)
 	if err != nil {
 		return err
 	}
@@ -184,22 +194,12 @@ func (s *shelf) downloadArtwork(ctx context.Context) error {
 	var batch []candidate
 	for rows.Next() {
 		var b candidate
-		var data []byte
-		if err = rows.Scan(&b.ID, &b.Title, &b.Volume, &b.Edition, &b.ISBN, &b.Language, &b.Kind, &data); err != nil {
+		var code string
+		if err = rows.Scan(&b.ID, &b.Title, &b.Volume, &b.Edition, &b.ISBN, &b.Language, &b.Kind, &b.fromReport, &code, &b.Artwork); err != nil {
 			return err
 		}
-		var releases []Release
-		if err = json.Unmarshal(data, &releases); err != nil {
-			return err
-		}
-		for _, v := range releases {
-			if strconv.Itoa(v.Number) == b.Volume && (b.ISBN == "" || b.ISBN == v.ISBN) {
-				b.fromReport = v.Cover
-				if b.fromReport == "" && validISBN(v.ISBN) {
-					b.fromReport = isbnArt(v.ISBN)
-				}
-				break
-			}
+		if b.fromReport == "" && validISBN(code) {
+			b.fromReport = isbnArt(code)
 		}
 		batch = append(batch, b)
 	}
@@ -212,12 +212,20 @@ func (s *shelf) downloadArtwork(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		data, source, issue := findJacket(ctx, b.Book, b.fromReport, cache, pages)
+		var data []byte
+		var source, issue string
+		if b.Artwork {
+			source = b.fromReport
+			data = fetchJacket(ctx, source)
+		} else {
+			data, source, issue = findJacket(ctx, b.Book, b.fromReport, cache, pages)
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		_, err = s.db.ExecContext(ctx, `UPDATE volumes SET lookup_issue=$10,artwork=$1,artwork_url=$2,next_lookup=CASE WHEN $1::bytea IS NOT NULL THEN NULL WHEN next_lookup IS NULL THEN now()+interval '2 minutes' ELSE now()+interval '6 hours' END
- WHERE id=$3 AND (title,volume,edition,isbn,language,kind)=($4,$5,$6,$7,$8,$9) AND cover IS NULL AND artwork IS NULL`, data, source, b.ID, b.Title, b.Volume, b.Edition, b.ISBN, b.Language, b.Kind, issue)
+		_, err = s.db.ExecContext(ctx, `UPDATE volumes SET lookup_issue=$10,artwork=coalesce($1::bytea,artwork),artwork_url=CASE WHEN $1::bytea IS NULL THEN artwork_url ELSE $2 END,next_lookup=CASE WHEN $1::bytea IS NOT NULL THEN NULL WHEN next_lookup IS NULL THEN now()+interval '2 minutes' ELSE now()+interval '6 hours' END
+ WHERE id=$3 AND (title,volume,edition,isbn,language,kind)=($4,$5,$6,$7,$8,$9) AND cover IS NULL
+ AND (artwork IS NULL OR ($11 AND artwork_url LIKE 'https://covers.openlibrary.org/%'))`, data, source, b.ID, b.Title, b.Volume, b.Edition, b.ISBN, b.Language, b.Kind, issue, b.Artwork)
 		if err != nil {
 			return err
 		}
