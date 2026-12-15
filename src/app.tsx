@@ -1,3 +1,6 @@
+import { inApp, tellPhone, usePhone } from "./mobile";
+import { Inventory } from "./inventory";
+import { TrackingPanel, useTracking } from "./tracking";
 import { useWishlist, Wishlist, WishButton } from "./wishlist";
 import { LibraryTools, type Valuation } from "./library-tools";
 import { useEffect, useRef, useState } from "react";
@@ -46,6 +49,7 @@ import {
 import { Sky, Brush, Stamp, ToolArt, ShelfCat } from "./art";
 import {
   Collections,
+  VolumeDetails,
   Classification,
   usePreference,
   useShelfPins,
@@ -147,6 +151,7 @@ function Library({
   const [age, setAge] = useState("");
   const [genre, setGenre] = useState("");
   const wishes = useWishlist();
+  const [panel, setPanel] = useState<"reading" | "audit">();
   const [showWishlist, setShowWishlist] = useState(false);
   const [discovery, discover] = useState<Book | "all">();
   const [query, setQuery] = useState("");
@@ -348,6 +353,24 @@ function Library({
       if (!signal.aborted) review([b], "barcode");
     });
   }
+  const [phoneVolume, setPhoneVolume] = useState<number>();
+  const phoneGroup =
+    phoneVolume === undefined
+      ? undefined
+      : groups.find((g) => g.items.some((b) => b.id === phoneVolume));
+  const phoneTracking = useTracking(!!phoneGroup);
+  usePhone({
+    lookup: (code) => {
+      open("barcode");
+      lookup(code);
+    },
+    type: () => open("barcode"),
+    openBook: (id) => {
+      const book = books.find((b) => b.id === id);
+      if (!book) return setMessage("This book is no longer on the shelf.");
+      setPhoneVolume(id);
+    },
+  });
   function analyze() {
     void run("Reading the spines…", async (signal) => {
       const options: RequestInit = {
@@ -578,7 +601,7 @@ function Library({
             }}
           />
           <div className="actions">
-            {hosted && (
+            {hosted && !inApp && (
               <button
                 className="phone home-url"
                 aria-label="Open on phone"
@@ -686,7 +709,9 @@ function Library({
                   key={next}
                   className={"method " + next}
                   title={description}
-                  onClick={() => open(next)}
+                  onClick={() =>
+                    next === "barcode" && inApp ? tellPhone("scan") : open(next)
+                  }
                 >
                   <ToolArt mode={next} />
                   <span className="copy">
@@ -739,6 +764,8 @@ function Library({
             )}
           </div>
           <DiscoverFilters
+            openTracking={() => setPanel("reading")}
+            openInventory={() => setPanel("audit")}
             wishCount={wishes.items.length}
             openWishlist={() => {
               void wishes.reload();
@@ -798,6 +825,29 @@ function Library({
           )}
         </section>
       </main>
+      {phoneGroup && (
+        <VolumeDetails
+          group={phoneGroup}
+          tracking={phoneTracking}
+          index={phoneGroup.items.findIndex((b) => b.id === phoneVolume)}
+          select={(book) => setPhoneVolume(book.id)}
+          close={() => setPhoneVolume(undefined)}
+          edit={(b) => review([b], "edit")}
+        />
+      )}
+      {panel && (
+        <Modal
+          wide
+          title={panel === "reading" ? "Reading & loans" : "Shelf audit"}
+          close={() => setPanel(undefined)}
+        >
+          {panel === "reading" ? (
+            <TrackingPanel books={books} />
+          ) : (
+            <Inventory books={books} />
+          )}
+        </Modal>
+      )}
       {showWishlist && (
         <Wishlist
           region={region}
@@ -1036,6 +1086,14 @@ function Library({
                           <label>
                             Series
                             <input
+                              ref={
+                                source === "manual" && i === 0 && !b.title
+                                  ? (input) => {
+                                      // Let showModal() pick this input when the dialog opens.
+                                      if (input) input.autofocus = true;
+                                    }
+                                  : undefined
+                              }
                               placeholder="Series title"
                               aria-invalid={
                                 source === "barcode" && !b.title.trim()

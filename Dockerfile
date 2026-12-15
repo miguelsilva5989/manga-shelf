@@ -4,6 +4,7 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY tsconfig.json ./
 COPY src/ src/
+COPY packages/core/ packages/core/
 COPY public/ public/
 RUN bun run build
 

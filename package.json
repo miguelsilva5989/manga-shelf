@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "mobile": "cd apps/mobile && npm run start",
     "dev": "bun run build && mkdir -p -m 700 .local && go build -o .local/manga-shelf . && ./run.sh",
     "build": "tsc --noEmit && bun build src/app.tsx --outdir public/build --production --external '/*.webp' --target browser --define 'process.env.NODE_ENV=\"production\"' && cp node_modules/zxing-wasm/dist/reader/zxing_reader.wasm public/build/",
     "test": "playwright test"

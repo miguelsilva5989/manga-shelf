@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Manga Shelf",
+    "slug": "manga-shelf",
+    "version": "1.0.0",
+    "scheme": "mangashelf",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mangashelf.library",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Connect to your Manga Shelf server on your home Wi-Fi.",
+        "NSPhotoLibraryUsageDescription": "Choose a photo of your shelf or book cover."
+      }
+    },
+    "android": {
+      "package": "com.mangashelf.library",
+      "allowBackup": false,
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "plugins": [
+      ["expo-camera", {
+        "cameraPermission": "Scan book barcodes and photograph your shelf.",
+        "microphonePermission": false,
+        "recordAudioAndroid": false
+      }],
+      "expo-secure-store",
+      "expo-sqlite"
+    ]
+  }
+}

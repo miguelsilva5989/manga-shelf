@@ -20,3 +20,6 @@
 !public/theme.js
 !public/manifest.webmanifest
 !public/sw.js
+!packages/
+!packages/core/
+!packages/core/*.ts

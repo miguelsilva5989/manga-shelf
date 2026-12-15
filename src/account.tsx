@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { tellPhone } from "./mobile";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   Eye,
@@ -109,6 +110,7 @@ function AccountForm({
     setBusy(true);
     try {
       await api("logout", { method: "POST" });
+      tellPhone("logout");
       window.location.replace("/");
     } catch (e) {
       setError((e as Error).message);
@@ -182,6 +184,7 @@ export function Account({
   return <AccountForm username={username} done={done} />;
 }
 export function Login() {
+  useEffect(() => tellPhone("login"), []);
   return (
     <main className="signin-shell">
       <div className="signin-card">

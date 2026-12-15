@@ -1,0 +1,163 @@
+.shelf-audit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.shelf-audit p,
+.audit-copy > span {
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.shelf-audit p[role="status"],
+.shelf-audit p[role="alert"] {
+  padding: 10px 12px;
+  background: var(--quiet);
+  color: var(--ink);
+  border-radius: 9px;
+  border-left: 3px solid var(--accent);
+}
+.audit-actions,
+.audit-clear,
+.audit-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.audit-actions {
+  justify-content: space-between;
+}
+.audit-actions select {
+  max-width: 53%;
+  text-overflow: ellipsis;
+}
+.shelf-audit progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  color: var(--accent);
+  background: var(--quiet);
+  accent-color: var(--accent);
+}
+.shelf-audit progress::-webkit-progress-bar {
+  background: var(--quiet);
+}
+.shelf-audit progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.audit-back {
+  justify-self: start;
+  background: transparent;
+  border: none;
+  padding: 0 3px;
+  color: var(--accent);
+  min-height: 36px;
+}
+.audit-status {
+  display: flex;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--quiet);
+}
+.audit-status button {
+  flex: 1 auto;
+  padding: 6px;
+  min-height: 36px;
+  font-size: 13px;
+  color: var(--soft);
+  background: transparent;
+  border-color: transparent;
+  border-radius: 8px;
+}
+.audit-status button[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--line);
+  background: var(--surface);
+}
+.audit-list {
+  border-block: 1px solid var(--line);
+  max-height: clamp(150px, calc(90dvh - 425px), 380px);
+  overflow-y: auto;
+}
+.audit-list > p {
+  padding: 24px 12px;
+  text-align: center;
+}
+.audit-row {
+  min-height: 66px;
+  padding: 7px;
+}
+.audit-row + .audit-row {
+  border-top: 1px solid var(--line);
+}
+label.audit-row,
+.audit-clear {
+  cursor: pointer;
+}
+label.audit-row:hover {
+  background: var(--hover);
+}
+.audit-row:has(:checked) {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+.shelf-audit input[type="checkbox"] {
+  flex: 0 0 19px;
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--red);
+  cursor: pointer;
+}
+.audit-cover {
+  flex: 0 0 35px;
+  height: 51px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: var(--quiet);
+  color: var(--soft);
+  overflow: hidden;
+}
+.audit-cover img {
+  width: 35px;
+  height: 51px;
+  object-fit: cover;
+}
+.audit-copy,
+.audit-field {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.audit-copy svg {
+  vertical-align: middle;
+  margin-right: 3px;
+}
+.audit-field {
+  gap: 6px;
+  font-weight: 650;
+}
+.audit-clear {
+  min-height: 36px;
+}
+@media (max-width: 430px) {
+  .shelf-audit .audit-actions button {
+    padding-inline: 8px;
+  }
+  .shelf-audit select,
+  .shelf-audit input[type="search"] {
+    padding-inline: 8px;
+  }
+  .audit-actions {
+    gap: 6px;
+  }
+  .audit-status button {
+    padding-inline: 3px;
+  }
+}

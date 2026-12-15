@@ -19,9 +19,11 @@ async function decode(data: ImageData | File) {
 export function Barcode({
   onRead,
   fillOnly = false,
+  inventory = false,
 }: {
   onRead: (v: string) => void;
   fillOnly?: boolean;
+  inventory?: boolean;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState("");
@@ -126,9 +128,11 @@ export function Barcode({
       </div>
       <p className="muted">
         Center the barcode on the back of a volume.{" "}
-        {fillOnly
-          ? "Only the ISBN field will change."
-          : "Only its ISBN is used for online lookup."}
+        {inventory
+          ? "The ISBN is checked against your shelf."
+          : fillOnly
+            ? "Only the ISBN field will change."
+            : "Only its ISBN is used for online lookup."}
       </p>
       <label className="btn file">
         <ImagePlus />
@@ -165,7 +169,7 @@ export function Barcode({
               className="primary"
               disabled={!validCode(value.replace(/[\s-]/g, ""))}
             >
-              Look up
+              {inventory ? "Check ISBN" : "Look up"}
             </button>
           </form>
         </>

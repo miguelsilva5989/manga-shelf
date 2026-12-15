@@ -38,7 +38,7 @@ func main() {
 	must(err)
 	defer db.Close()
 	db.SetMaxOpenConns(6)
-	_, err = db.Exec(schema + wishSchema + accountSchema + artworkSchema + marketplaceSchema + notificationSchema + valuationSchema + pinSchema)
+	_, err = db.Exec(schema + wishSchema + accountSchema + artworkSchema + marketplaceSchema + notificationSchema + valuationSchema + pinSchema + trackingSchema + inventorySchema)
 	must(err)
 	if len(os.Args) > 1 && os.Args[1] == "set-password" {
 		must(setPassword(db))
@@ -103,6 +103,9 @@ func main() {
 	mux.Handle("GET /{$}", app)
 	api := http.NewServeMux()
 	if hosted {
+		mux.HandleFunc("GET /api/mobile/info", func(w http.ResponseWriter, _ *http.Request) {
+			reply(w, http.StatusOK, map[string]any{"app": "manga-shelf", "version": 1})
+		})
 		mux.HandleFunc("POST /api/login", account.authenticate)
 		api.HandleFunc("POST /api/password", account.authenticate)
 		api.HandleFunc("POST /api/logout", account.logout)
@@ -113,6 +116,10 @@ func main() {
 	for _, method := range []string{"GET", "PUT", "DELETE"} {
 		api.HandleFunc(method+" /api/notifications", s.notifications)
 	}
+	api.HandleFunc("GET /api/tracking", s.tracking)
+	api.HandleFunc("PUT /api/books/{id}/tracking", s.saveTracking)
+	api.HandleFunc("GET /api/inventory", s.inventory)
+	api.HandleFunc("PUT /api/inventory", s.inventory)
 	api.HandleFunc("GET /api/pins", s.pins)
 	api.HandleFunc("PUT /api/pins", s.pins)
 	api.HandleFunc("GET /api/marketplace", s.marketplace)

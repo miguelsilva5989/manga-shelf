@@ -3,6 +3,8 @@ import { WishButton, type Wishes } from "./wishlist";
 import { useState } from "react";
 import {
   Heart,
+  ScanLine,
+  BookOpenCheck,
   ArrowUpRight,
   Sparkles,
   ShieldAlert,
@@ -97,9 +99,13 @@ export function DiscoverFilters({
   setAge,
   setGenre,
   suggest,
+  openTracking,
+  openInventory,
   openWishlist,
   wishCount,
 }: {
+  openTracking: () => void;
+  openInventory: () => void;
   openWishlist: () => void;
   wishCount: number;
   groups: Collection[];
@@ -151,6 +157,12 @@ export function DiscoverFilters({
           ))}
         </select>
       </label>
+      <button onClick={openTracking}>
+        <BookOpenCheck /> Reading &amp; loans
+      </button>
+      <button onClick={openInventory}>
+        <ScanLine /> Shelf audit
+      </button>
       <button
         onClick={openWishlist}
         aria-label={"Wishlist · " + wishCount}

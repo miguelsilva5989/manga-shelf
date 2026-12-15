@@ -1,3 +1,4 @@
+import { inApp, tellPhone } from "./mobile";
 import { useEffect, useState } from "react";
 import {
   Bell,
@@ -217,6 +218,17 @@ function Transfer({
   }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  async function exportFile(format: string) {
+    setError("");
+    try {
+      const response = await fetch("/api/export?format=" + format);
+      if (!response.ok) throw Error();
+      const contents = await response.text();
+      tellPhone("export", { format, contents });
+    } catch {
+      setError("Could not export the library. Reconnect and try again.");
+    }
+  }
   async function preview(file?: File) {
     setSelected(undefined);
     setError("");
@@ -275,7 +287,17 @@ function Transfer({
       </p>
       <div className="file-links">
         {["JSON", "CSV"].map((f) => (
-          <a key={f} href={"/api/export?format=" + f.toLowerCase()} download>
+          <a
+            key={f}
+            href={"/api/export?format=" + f.toLowerCase()}
+            download
+            onClick={(event) => {
+              if (inApp) {
+                event.preventDefault();
+                void exportFile(f.toLowerCase());
+              }
+            }}
+          >
             <Download />
             {f}
           </a>

@@ -2,7 +2,7 @@
 
 Track your manga by series, edition and language. Scan a barcode with your phone, photograph a bookshelf, or enter a volume by hand. Manga Shelf checks publisher catalogs to show which released books you still need.
 
-[Self-host with Docker](docs/self-hosting.md) · [Run locally](#run-locally) · [Configure AI](#ai-settings)
+[Try the iOS and Android app](docs/mobile.md) · [Self-host with Docker](docs/self-hosting.md) · [Run locally](#run-locally) · [Configure AI](#ai-settings)
 
 ![Dark mode gallery with the illustrated overview, Manga pinned and six series on the shelf](docs/screenshots/library.png)
 
@@ -22,6 +22,10 @@ unset shelf_password
 [Trust the local HTTPS certificate](docs/self-hosting.md#start-with-local-https) and open [https://localhost](https://localhost). Sign in as `reader`. The [self-hosting guide](docs/self-hosting.md) covers LAN access, your own reverse proxy, changing the password, upgrades and backups. An AI key is optional.
 
 ## Your library
+
+- Open **Reading & loans** to resume a page, mark a book read, record a loan or return, or find books you’ve rated. Each volume can have a short review. Anyone signed into this library can see these details.
+- Use **Shelf audit** to scan or check off physical copies. Search for unchecked books and review a batch before assigning its physical location. Checkmarks stay in the current tab. Locations sync across devices and leave custom shelf labels intact.
+- Use the [Expo phone app](docs/mobile.md) for a live connection to the hosted library. Save a read-only copy in **Store mode** to check barcodes, missing volumes and your wishlist without reaching your home server.
 
 - Tap the pin beside a group heading to move it to the top. Tap it again to unpin. Each grouping remembers its own pins across devices, with the most recent first. In **Type**, Manga starts pinned and Art book sorts last unless you pin it.
 - Tap a series to expand its collection. Select a numbered spine or cover for volume details. Use the arrows to browse owned books. **+N** reveals the full list.
@@ -73,7 +77,7 @@ Use the top navigation bar to open the value estimate, release inbox, achievemen
 - **Estimated value** starts with editable EUR replacement costs by format. Unknown bindings use the paperback rate. Adjust a price per series to override the defaults. USD can also use available print prices collected from VIZ and Yen Press listings. Each currency has its own rates. The estimate does not track exchange rates, resale prices or condition.
 - **Release notifications** lists unowned books from the last 30 days through the next seven days. Read status stays on this browser. Enable optional device alerts over HTTPS for reminders seven days before release and on release day. On iPhone, add the app to your Home Screen and launch it there. The server checks every 30 minutes from 09:00 to 21:00 using the UTC offset at enrollment. Dates depend on saved catalog reports. Web Push sends encrypted alerts through the browser’s push service. Subscriptions and signing keys stay in PostgreSQL. Turn off alerts on each device before sharing it.
 - **Collection achievements** tracks 40 badges across library size, series runs, special editions, languages and shelf care. Choose **Next up** to see your closest goals or **Unlocked** to browse earned badges. Progress reflects your current library. Consecutive runs start at volume 1 and stay within a single edition. The caught-up badges require a complete release report, at least two released volumes and no gaps.
-- **Import / export** transfers book metadata and custom shelf labels, genres and ratings as CSV or JSON. Preview the changes, then confirm to add new books. Existing ISBNs and matching volumes are skipped. Imports accept up to 10,000 rows and 8 MiB. CSV needs `title` and `volume` headers. Other fields are `edition`, `language`, `kind`, `binding`, `isbn`, `label`, `genre` and `rating`. Use a blank volume for one-shots. JSON uses an array of objects with the same text fields. Use a database backup to keep uploaded photos, preferences and account information.
+- **Import / export** transfers book metadata and custom shelf labels, genres and ratings as CSV or JSON. Preview the changes, then confirm to add new books. Existing ISBNs and matching volumes are skipped. Imports accept up to 10,000 rows and 8 MiB. CSV needs `title` and `volume` headers. Other fields are `edition`, `language`, `kind`, `binding`, `isbn`, `label`, `genre` and `rating`. Use a blank volume for one-shots. JSON uses an array of objects with the same text fields. A full database backup also preserves uploaded photos, preferences, reading progress, personal reviews, loans, physical locations and account information.
 
 ## Reading suggestions and age ratings
 
@@ -137,7 +141,7 @@ Only **Analyze photo** sends an image and your optional key to the server for re
 
 On a trusted private network choose **Pair phone → Create pairing code** on the desktop and scan the QR code with the phone. The HTTPS server on the private IPv4 address and port 7481 opens only on request. The QR contains a one-use token valid for five minutes. Keep it private. The certificate is self-signed. Verify the address and SHA-256 fingerprint on the desktop before trusting it. If you cannot verify it, use a photo file on the desktop. Some mobile browsers restrict live video with self-signed certificates. No firewall rules are changed.
 
-One paired phone can access the library and run billable analyses for up to 12 hours. **Pair phone → Turn off**, creating a new code, or restarting the app revokes access. The phone needs a connection to the PC. This version has no offline sync.
+One paired phone can access the library and run billable analyses for up to 12 hours. **Pair phone → Turn off**, creating a new code, or restarting the app revokes access. The phone needs a connection to the PC. This temporary browser pairing requires a live connection. For offline shopping use the [hosted library and Expo app](docs/mobile.md).
 
 ## Checks
 

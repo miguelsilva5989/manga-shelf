@@ -1,6 +1,7 @@
 import { ageGroups, profile, ratings, genres, Guidance } from "./discover";
 import { ShoppingOptions } from "./shopping";
 import { Modal } from "./modal";
+import { TrackingBadge, TrackingControls, useTracking } from "./tracking";
 import { preparePhoto } from "./camera";
 import { useState, useRef, useEffect } from "react";
 import {
@@ -568,13 +569,15 @@ function date(value: string) {
     timeZone: "UTC",
   });
 }
-function VolumeDetails({
+export function VolumeDetails({
+  tracking,
   group,
   index,
   select,
   close,
   edit,
 }: {
+  tracking: ReturnType<typeof useTracking>;
   group: Collection;
   index: number;
   select: (book: Book) => void;
@@ -630,6 +633,7 @@ function VolumeDetails({
           </dl>
         </div>
       </div>
+      {book.id && <TrackingControls id={book.id} tracking={tracking} />}
       <div className="volume-nav">
         {items.length > 1 && (
           <>
@@ -693,6 +697,7 @@ function Series({
   const button = useRef<HTMLButtonElement>(null);
   const inventory = useRef<HTMLDivElement>(null);
   const [detailId, setDetailId] = useState<number>();
+  const tracking = useTracking(expanded);
   const detailIndex =
     detailId === undefined ? -1 : items.findIndex((b) => b.id === detailId);
   function openVolume(book: Book) {
@@ -899,6 +904,7 @@ function Series({
       </div>
       {detailIndex >= 0 && (
         <VolumeDetails
+          tracking={tracking}
           group={g}
           index={detailIndex}
           select={openVolume}
@@ -1041,6 +1047,9 @@ function Series({
                   >
                     <Cover book={b} release={release(b)} />
                   </button>
+                  {b.id && (
+                    <TrackingBadge entry={tracking.entries?.get(b.id)} />
+                  )}
                   {b.lookupIssue && (
                     <span className="cover-miss">Cover unavailable</span>
                   )}
