@@ -136,6 +136,7 @@ func Run(db *sql.DB, views fs.FS) error {
 	api.HandleFunc("PUT /api/books/{id}/tracking", s.saveTracking)
 	api.HandleFunc("GET /api/collectibles", s.collectibles)
 	api.HandleFunc("POST /api/collectibles", s.changeCollectible)
+	api.HandleFunc("POST /api/collectibles/batch", s.batchCollectibles)
 	api.HandleFunc("PUT /api/collectibles/{id}", s.changeCollectible)
 	api.HandleFunc("DELETE /api/collectibles/{id}", s.changeCollectible)
 	api.HandleFunc("GET /api/collectibles/{id}/photo", s.collectiblePhoto)

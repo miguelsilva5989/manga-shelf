@@ -51,6 +51,7 @@ func (v estimate) valid() bool {
 }
 
 type collectible struct {
+	CatalogArt   string    `json:"catalogArt,omitempty"`
 	Height       string    `json:"heightCm"`
 	Estimate     *estimate `json:"estimate,omitempty"`
 	Name         string    `json:"name"`
@@ -89,6 +90,9 @@ func validProductCode(code string) bool {
 }
 
 func (c *collectible) normalize() error {
+	if c.CatalogArt != "" && exampleSources[c.CatalogArt] == "" && !allowedProductArt(c.CatalogArt) {
+		return errors.New("Choose a supported catalog photo.")
+	}
 	for _, field := range []*string{&c.Name, &c.Kind, &c.Status, &c.Franchise, &c.Character, &c.Edition, &c.Manufacturer, &c.Model, &c.Barcode, &c.Scale, &c.Condition, &c.Location, &c.Price, &c.Currency, &c.Notes} {
 		*field = strings.TrimSpace(*field)
 		limit := 240
@@ -184,6 +188,24 @@ func cleanCollectiblePhoto(raw []byte) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
+type collectibleInput struct {
+	Details collectible `json:"details"`
+	Photo   *[]byte     `json:"photo"`
+}
+
+func (v *collectibleInput) prepare() ([]byte, error) {
+	if err := v.Details.normalize(); err != nil {
+		return nil, err
+	}
+	if v.Photo == nil || len(*v.Photo) == 0 {
+		return nil, nil
+	}
+	if v.Details.CatalogArt != "" {
+		return nil, errors.New("Choose one display photo.")
+	}
+	return cleanCollectiblePhoto(*v.Photo)
+}
+
 func (s *shelf) changeCollectible(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var id, rev int64
@@ -209,30 +231,19 @@ func (s *shelf) changeCollectible(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, true)
 		return
 	}
-	// Save the photo and its details in one write. Omission retains a photo,
-	// while an explicit empty byte string clears it.
-	var input struct {
-		Details collectible `json:"details"`
-		Photo   *[]byte     `json:"photo"`
-	}
+	// Omission retains the photo unless the owner chose catalog art.
+	// An explicit empty byte string clears it.
+	var input collectibleInput
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 5<<20))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&input) != nil || dec.Decode(new(any)) != io.EOF {
 		problem(w, 400, "Check the details and photo size.")
 		return
 	}
-	if err := input.Details.normalize(); err != nil {
+	photo, err := input.prepare()
+	if err != nil {
 		problem(w, 400, err.Error())
 		return
-	}
-	var photo []byte
-	if input.Photo != nil && len(*input.Photo) > 0 {
-		var err error
-		photo, err = cleanCollectiblePhoto(*input.Photo)
-		if err != nil {
-			problem(w, 400, err.Error())
-			return
-		}
 	}
 	data, _ := json.Marshal(input.Details)
 	var row *sql.Row
@@ -240,7 +251,7 @@ func (s *shelf) changeCollectible(w http.ResponseWriter, r *http.Request) {
 		row = s.DB.QueryRowContext(ctx, "INSERT INTO collectibles(details,photo) VALUES($1,$2) RETURNING "+collectibleColumns, data, photo)
 	} else {
 		row = s.DB.QueryRowContext(ctx, `UPDATE collectibles SET details=$1,photo=CASE WHEN $3 THEN $2::bytea ELSE photo END,revision=revision+1
-    WHERE id=$4 AND revision=$5 RETURNING `+collectibleColumns, data, photo, input.Photo != nil, id, rev)
+    WHERE id=$4 AND revision=$5 RETURNING `+collectibleColumns, data, photo, input.Photo != nil || input.Details.CatalogArt != "", id, rev)
 	}
 	var item savedCollectible
 	if err := item.scan(row); err != nil {

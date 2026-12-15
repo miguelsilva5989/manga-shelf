@@ -310,3 +310,294 @@ test("photo-first entry waits for consent and shows follow-up questions", async 
     page.getByRole("button", { name: "Save collectible" }),
   ).toBeDisabled();
 });
+
+const officialArt =
+  "https://www.goodsmile.com/gsc-webrevo-sdk-storage-prd/product/image/56111/demo.jpg";
+async function products(page: import("@playwright/test").Page) {
+  const calls: string[] = [];
+  await page.route("**/api/collectibles/art?*", (r) =>
+    r.fulfill({ path: "tests/oshi.png" }),
+  );
+  await page.route("**/api/collectibles/search?*", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route("**/api/collectibles/research", (r) => {
+    const { name, kind } = r.request().postDataJSON();
+    calls.push(name);
+    const source = "https://store.example/figure";
+    return r.fulfill({
+      json: {
+        matches: [
+          {
+            name,
+            kind,
+            source,
+            art: officialArt,
+            estimate: {
+              amount: "25.50",
+              currency: "EUR",
+              date: "2026-01-02",
+              source,
+            },
+          },
+        ],
+      },
+    });
+  });
+  return calls;
+}
+
+test("group photo saves only checked figures, with separate images and estimates", async ({
+  page,
+  request,
+}) => {
+  const tag = randomUUID();
+  const calls = await products(page);
+  const pieces = ["One", "Two", "Three", "One"].map((n, i) => ({
+    name: n + " " + tag,
+    kind: "Figure",
+    uncertain: i === 2,
+    question: i === 2 ? "Which outfit?" : "",
+    bounds: { left: i * 250, right: (i + 1) * 250, top: 0, bottom: 1000 },
+  }));
+  await page.route("**/api/scan?target=collectible", (r) =>
+    r.fulfill({ json: { pieces } }),
+  );
+  const read = async () =>
+    (await (await request.get("/api/collectibles")).json()).filter(
+      (item: any) => item.details.name.endsWith(tag),
+    );
+  try {
+    await page.goto("/#collectibles");
+    await page.getByLabel("Add from photo").setInputFiles("tests/oshi.png");
+    await page.getByRole("button", { name: "Identify with AI" }).click();
+    const modal = page.locator(".piece-review");
+    const rows = modal.locator(".review-row");
+    await expect(rows).toHaveCount(4);
+    await expect(modal.locator(".review-save")).toContainText(
+      "2/4 selected · 2 priced",
+    );
+    expect(calls).toEqual(pieces.slice(0, 2).map((p) => p.name));
+    await expect(modal.getByText("Possible duplicate")).toBeVisible();
+    await expect(modal.getByText("Which outfit?")).toBeVisible();
+    await expect(modal.locator(".review-row-head :checked")).toHaveCount(2);
+    await rows
+      .first()
+      .getByRole("button", { name: "Official photo", exact: true })
+      .click();
+    await expect(
+      rows.first().getByText("Your search photo won’t be saved."),
+    ).toBeVisible();
+    await expect(
+      rows.nth(1).getByRole("button", { name: "My photo" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      await modal.evaluate((e) => e.scrollWidth - e.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    const save = page.waitForRequest("**/api/collectibles/batch");
+    await modal.getByRole("button", { name: /Add selected/ }).click();
+    const payload = (await save).postDataJSON().pieces;
+    expect(payload).toHaveLength(2);
+    expect(payload[0].photo).toBeUndefined();
+    expect(payload[1].photo).toMatch(/^\/9j/);
+    await expect(modal).toHaveCount(0);
+    const saved = await read();
+    expect(saved).toHaveLength(2);
+    expect(
+      saved.find((i: any) => i.details.name === pieces[0].name),
+    ).toMatchObject({
+      hasPhoto: false,
+      details: { catalogArt: officialArt, estimate: { amount: "25.50" } },
+    });
+    expect(
+      saved.find((i: any) => i.details.name === pieces[1].name),
+    ).toMatchObject({
+      hasPhoto: true,
+      details: { estimate: { amount: "25.50" } },
+    });
+  } finally {
+    for (const i of await read())
+      await request.delete(
+        "/api/collectibles/" + i.id + "?revision=" + i.revision,
+        { headers },
+      );
+  }
+});
+
+test("single photo can switch between scan and official display without saving the scan", async ({
+  page,
+}) => {
+  await products(page);
+  await page.route("**/api/scan?target=collectible", (r) =>
+    r.fulfill({ json: { kind: "Figure", name: "Nendoroid" } }),
+  );
+  await page.goto("/#collectibles");
+  await page.getByLabel("Add from photo").setInputFiles("tests/oshi.png");
+  await page.getByRole("button", { name: "Identify with AI" }).click();
+  await page.locator(".piece-results button").first().click();
+  const official = page.getByRole("button", {
+    name: "Official photo",
+    exact: true,
+  });
+  await official.click();
+  await page.getByRole("button", { name: "My photo", exact: true }).click();
+  await expect(official).toHaveAttribute("aria-pressed", "false");
+  await official.click();
+  await page.route("**/api/collectibles", (r) =>
+    r.fulfill({
+      json: {
+        id: 99,
+        revision: 1,
+        details: r.request().postDataJSON().details,
+        hasPhoto: false,
+      },
+    }),
+  );
+  const save = page.waitForRequest("**/api/collectibles");
+  await page.getByRole("button", { name: "Save collectible" }).click();
+  const body = (await save).postDataJSON();
+  expect(body.photo).toBeUndefined();
+  expect(body.details.catalogArt).toBe(officialArt);
+});
+
+test("estimate all preserves existing valuations and rolls back a stale batch", async ({
+  page,
+  request,
+}) => {
+  const tag = randomUUID();
+  const read = async () =>
+    (await (await request.get("/api/collectibles")).json()).filter(
+      (item: any) => item.details.name.endsWith(tag),
+    );
+  const estimate = { amount: "39", currency: "EUR" };
+  try {
+    const pieces = ["New", "Existing"].map((n, i) => ({
+      details: {
+        name: n + " " + tag,
+        kind: "Figure",
+        status: "Owned",
+        currency: "EUR",
+        price: "21",
+        estimate: i ? estimate : undefined,
+      },
+    }));
+    expect(
+      (
+        await request.post("/api/collectibles/batch", {
+          headers,
+          data: { pieces },
+        })
+      ).ok(),
+    ).toBeTruthy();
+    const [a, b] = await read();
+    const stale = await request.post("/api/collectibles/batch", {
+      headers,
+      data: {
+        estimates: [a, b].map((r, i) => ({
+          id: r.id,
+          revision: r.revision + i,
+          estimate: { ...estimate, amount: "99" },
+        })),
+      },
+    });
+    expect(stale.status()).toBe(409);
+    expect(await read()).toEqual([a, b]);
+    const calls = await products(page);
+    await page.route("**/api/collectibles", async (r) =>
+      r.fulfill({ json: await read() }),
+    );
+    await page.goto("/#collectibles");
+    await page.getByRole("button", { name: "Estimate all" }).click();
+    const modal = page.locator(".piece-review");
+    await modal.getByRole("button", { name: /Find photos & prices/ }).click();
+    await expect(modal.locator(".review-save")).toContainText(
+      "2/2 selected · 2 priced",
+    );
+    expect(calls).toHaveLength(2);
+    await modal.getByRole("button", { name: /Save estimates · 1/ }).click();
+    await expect(modal).toHaveCount(0);
+    const updated = await read();
+    expect(
+      updated.find((r: any) => r.details.name.startsWith("New")),
+    ).toMatchObject({
+      revision: 2,
+      details: { estimate: { amount: "25.50" }, price: "21" },
+    });
+    expect(
+      updated.find((r: any) => r.details.name.startsWith("Existing")),
+    ).toMatchObject({ revision: 1, details: { estimate, price: "21" } });
+  } finally {
+    for (const i of await read())
+      await request.delete(
+        "/api/collectibles/" + i.id + "?revision=" + i.revision,
+        { headers },
+      );
+  }
+});
+
+test("group searches can be deferred and ambiguous listings need a choice", async ({
+  page,
+}) => {
+  const calls = await products(page);
+  const pieces = [
+    { name: "Sample", kind: "Statue" },
+    { name: "Another", kind: "Figure" },
+  ];
+  await page.route("**/api/scan?target=collectible", (r) =>
+    r.fulfill({ json: { pieces } }),
+  );
+  await page.route("**/api/collectibles/research", (r) => {
+    const { name, kind } = r.request().postDataJSON();
+    calls.push(name);
+    return r.fulfill({
+      json: {
+        matches: ["40", "55"].map((amount) => {
+          const source = "https://store.example/listing/" + amount;
+          return {
+            name,
+            kind,
+            source,
+            art: "https://i.ebayimg.com/images/g/test/s-l500.jpg",
+            estimate: { source, amount, currency: "EUR", date: "2026-01-03" },
+          };
+        }),
+      },
+    });
+  });
+  await page.goto("/#collectibles");
+  await page.getByLabel("Add from photo").setInputFiles("tests/oshi.png");
+  await page.getByLabel(/Find prices for each/).uncheck();
+  await page.getByRole("button", { name: "Identify with AI" }).click();
+  const review = page.locator(".piece-review");
+  const row = review.locator(".review-row").first();
+  const search = row.getByRole("button", { name: "Search", exact: true });
+  await expect(search).toBeEnabled();
+  expect(calls).toEqual([]);
+  await row.getByText("Edit details").click();
+  await row.getByLabel("Height (cm)").fill("25");
+  const lookup = page.waitForRequest("**/api/collectibles/research");
+  await search.click();
+  expect((await lookup).postDataJSON().heightCm).toBe("25");
+  await expect(
+    row.getByText("Review matches to choose a price."),
+  ).toBeVisible();
+  expect(calls).toEqual(["Sample"]);
+  await expect(row.getByRole("button", { name: "Catalog photo" })).toHaveCount(
+    1,
+  );
+  await expect(row.getByRole("button", { name: "Official photo" })).toHaveCount(
+    0,
+  );
+  await expect(row.getByLabel("Estimated value")).toHaveValue("");
+  await row.locator(".review-offers summary").click();
+  await row.getByRole("button", { name: "Use estimate" }).last().click();
+  await expect(row.getByLabel("Estimated value")).toHaveValue("55");
+  await expect(review.locator(".review-save")).toContainText(
+    "2/2 selected · 1 priced",
+  );
+  await review.getByRole("button", { name: "Cancel" }).click();
+  await expect(review).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Identify with AI" }),
+  ).toBeEnabled();
+});

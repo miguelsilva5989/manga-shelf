@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -62,8 +63,8 @@ func TestCollectibleScanSchema(t *testing.T) {
 		} else {
 			format = payload["response_format"].(object)["json_schema"].(object)
 		}
-		cols := format["schema"].(object)["properties"].(object)
-		if format["name"] != "collectible" || cols["franchise"] == nil || cols["books"] != nil || cols["barcode"] != nil {
+		cols := format["schema"].(object)["properties"].(object)["pieces"].(object)["items"].(object)["properties"].(object)
+		if format["name"] != "collectibles" || cols["bounds"] == nil || cols["uncertain"] == nil || cols["franchise"] == nil || cols["books"] != nil || cols["barcode"] != nil {
 			t.Fatal("unexpected collectible scan format")
 		}
 	}
@@ -84,5 +85,37 @@ func TestOfferDateAndCurrency(t *testing.T) {
 	hits, err := parseProducts(strings.NewReader(`{"items":[{"ean":"4580590178878","title":"Figure","offers":[{"price":"20.50","updated_t":1741234672},{"price":30,"currency":"EUR","updated_t":1708252139}]}]}`), "")
 	if err != nil || len(hits) != 1 || hits[0].Estimate == nil || hits[0].Estimate.Currency != "USD" || hits[0].Estimate.Date != "2025-03-06" || hits[0].Estimate.Amount != "20.50" {
 		t.Fatal(hits, err)
+	}
+}
+
+func TestGroupVision(t *testing.T) {
+	scan := func(value string) ([]scannedPiece, error) {
+		data, _ := json.Marshal(object{"status": "completed", "output": []object{{"content": []object{{"type": "output_text", "text": value}}}}})
+		return readCollectibleScan(strings.NewReader(string(data)))
+	}
+	rows, err := scan(`{"pieces":[{"kind":"Statue","name":"First","bounds":{"left":0,"right":450,"top":80,"bottom":800}},{"kind":"Figure","name":"Second","question":"Which edition?","bounds":{"left":601,"right":1111,"top":0,"bottom":1000}}]}`)
+	if err != nil || len(rows) != 2 || rows[0].Bounds == nil || rows[1].Bounds != nil || !rows[1].Uncertain {
+		t.Fatal(rows, err)
+	}
+	for _, bad := range []string{`{"pieces":[]}`, `{"pieces":[{"name":"Book","kind":"Manga"}]}`, `{"pieces":[` + strings.Repeat(`{"kind":"Figure"},`, 20) + `{"kind":"Statue"}]}`} {
+		if _, err := scan(bad); err == nil {
+			t.Error("accepted invalid photo result")
+		}
+	}
+}
+
+func TestCollectibleDisplayChoice(t *testing.T) {
+	piece := collectible{Name: "Frieren", Kind: "Figure", Status: "Owned", Currency: "JPY", CatalogArt: "frieren"}
+	if err := piece.normalize(); err != nil {
+		t.Fatal(err)
+	}
+	photo := []byte{1, 2}
+	input := collectibleInput{Details: piece, Photo: &photo}
+	if _, err := input.prepare(); err == nil {
+		t.Fatal("cannot retain a personal photo alongside catalog art")
+	}
+	piece.CatalogArt = "https://invalid.example/photo.jpg"
+	if piece.normalize() == nil {
+		t.Fatal("accepted unknown artwork URL")
 	}
 }

@@ -1,186 +1,53 @@
+import {
+  kinds,
+  statuses,
+  type Piece,
+  type Item,
+  type Props,
+  type Suggestion,
+  starters,
+  empty,
+  artURL,
+  exampleArt,
+  height,
+  currencies,
+  money,
+  Value,
+  photoURL,
+  digits,
+  Art,
+  toBase64,
+  type Prediction,
+  matchDetails,
+  searchPiece,
+  PhotoChoice,
+  official,
+} from "./collectible-shared";
+import { PieceReview, type ScanGroup } from "./collectible-review";
 import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Box,
-  Castle,
   Camera,
-  Cat,
   Check,
-  Disc3,
   Gem,
   ImagePlus,
-  Landmark,
-  PackageOpen,
   Pencil,
   Plus,
   ScanBarcode,
   Search,
   Sparkles,
-  ToyBrick,
   Trash2,
-  Trophy,
   X,
 } from "lucide-react";
-import { api, catalogName, validProductCode, type Book } from "./books";
+import { api, catalogName, validProductCode } from "./books";
 import { Barcode, preparePhoto } from "./camera";
 import { Modal } from "./modal";
 import { t } from "./i18n";
 import "./collectibles.css";
 
-const kinds = {
-  Figure: ToyBrick,
-  Statue: Landmark,
-  "Collector's edition": PackageOpen,
-  SteelBook: Disc3,
-  Replica: Trophy,
-  Plush: Cat,
-  Diorama: Castle,
-  Other: Gem,
-};
-const statuses = ["Owned", "Wishlist", "Preordered"] as const;
-type Estimate = {
-  amount: string;
-  currency: string;
-  source?: string;
-  date?: string;
-};
-type Piece = {
-  heightCm: string;
-  estimate?: Estimate;
-  name: string;
-  kind: keyof typeof kinds;
-  status: (typeof statuses)[number];
-  franchise: string;
-  edition: string;
-  character: string;
-  model: string;
-  manufacturer: string;
-  barcode: string;
-  box: boolean;
-  scale: string;
-  condition: string;
-  location: string;
-  price: string;
-  currency: string;
-  notes: string;
-};
-type Item = { id: number; revision: number; hasPhoto: boolean; details: Piece };
-type Props = {
-  books: Book[];
-  currency: string;
-  aiHeaders: Record<string, string>;
-  provider: string;
-  openSeries: (title: string) => void;
-};
-type Suggestion = Partial<Piece> & {
-  name: string;
-  art?: string;
-  source?: string;
-};
-const starters: Suggestion[] = [
-  {
-    name: "Monolith Music Box Statuette",
-    kind: "Statue",
-    franchise: "Clair Obscur: Expedition 33",
-    edition: "Collector's Edition",
-    heightCm: "20.3",
-    box: true,
-  },
-  {
-    name: "Stalker Figurine",
-    kind: "Statue",
-    franchise: "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
-    edition: "Collector's Edition",
-    box: true,
-  },
-  {
-    name: "Frieren",
-    kind: "Figure",
-    franchise: "Frieren: Beyond Journey’s End",
-    character: "Frieren",
-    manufacturer: "Good Smile Company",
-    model: "Nendoroid #2367",
-    heightCm: "10",
-    barcode: "4580590178878",
-  },
-];
-const empty = (currency: string): Piece => ({
-  name: "",
-  kind: "Figure",
-  status: "Owned",
-  franchise: "",
-  edition: "",
-  character: "",
-  model: "",
-  manufacturer: "",
-  barcode: "",
-  box: false,
-  scale: "",
-  condition: "",
-  location: "",
-  price: "",
-  heightCm: "",
-  currency,
-  notes: "",
-});
 const path = (item: Item) =>
   "collectibles/" + item.id + "?revision=" + item.revision;
-const artURL = (key: string) =>
-  "/api/collectibles/art?src=" + encodeURIComponent(key);
-function exampleArt(p: Partial<Piece>) {
-  const name = catalogName(p.name || "");
-  const game = catalogName(p.franchise || "");
-  if (game.includes("expedition33") || name.includes("expedition33")) {
-    if (name.includes("monolith") && p.kind !== "SteelBook") return "monolith";
-    if (name.includes("steelbook")) return "steelbook";
-  }
-  if (
-    (game.includes("stalker2") || name.includes("stalker2")) &&
-    /^stalker(2)?(figurine|figure|statue)$/.test(name)
-  )
-    return "stalker";
-  if (
-    p.barcode === "4580590178878" ||
-    (name.includes("frieren") && p.model?.includes("2367"))
-  )
-    return "frieren";
-  return "";
-}
-// Preserve measurements saved before height became a separate numeric field.
-// Ratios like 1/7 never imply the physical height.
-function height(p: Piece) {
-  if (p.heightCm) return p.heightCm;
-  const old = p.scale
-    ?.trim()
-    .match(/^(\d+(?:[.,]\d+)?)\s*(mm|cm|in|inches|")$/i);
-  if (!old) return "";
-  const n =
-    Number(old[1].replace(",", ".")) *
-    (old[2].toLowerCase() === "mm"
-      ? 0.1
-      : old[2].toLowerCase() === "cm"
-        ? 1
-        : 2.54);
-  return String(Math.round(n * 100) / 100);
-}
-const currencies = ["EUR", "USD", "GBP", "CAD", "AUD", "JPY"];
-const money = (value: Estimate) =>
-  new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: value.currency,
-  }).format(Number(value.amount));
-function Value({ value }: { value: Estimate }) {
-  return (
-    <span className="piece-value">
-      ≈ {money(value)}{" "}
-      {value.source && (
-        <a href={value.source} target="_blank" rel="noreferrer">
-          {new URL(value.source).hostname} · {value.date}
-        </a>
-      )}
-    </span>
-  );
-}
 function Totals({ items }: { items: Item[] }) {
   const owned = items.filter((i) => i.details.status === "Owned");
   const totals = new Map<string, number>();
@@ -217,11 +84,6 @@ function Totals({ items }: { items: Item[] }) {
     </div>
   );
 }
-const photoURL = (item: Item) =>
-  item.hasPhoto
-    ? "/api/collectibles/" + item.id + "/photo?v=" + item.revision
-    : "";
-const digits = (s: string) => s.replace(/[\s-]/g, "");
 function matches(piece: Partial<Piece>, query: string) {
   if (!query.trim()) return true;
   const values = Object.values(piece)
@@ -232,29 +94,6 @@ function matches(piece: Partial<Piece>, query: string) {
     .trim()
     .split(/\s+/)
     .every((word) => values.some((v) => v.includes(catalogName(word))));
-}
-
-function Art({ piece, src }: { piece: Piece; src?: string }) {
-  const Icon = kinds[piece.kind];
-  const [failed, setFailed] = useState("");
-  const key = exampleArt(piece);
-  const imageURL = src || (key ? artURL(key) : "");
-  return (
-    <div className="piece-art" data-kind={piece.kind}>
-      {imageURL && failed !== imageURL ? (
-        <img
-          src={imageURL}
-          onError={() => setFailed(imageURL)}
-          loading="lazy"
-          alt={piece.name}
-        />
-      ) : (
-        <div className="piece-plinth">
-          <Icon aria-hidden="true" strokeWidth={1.4} />
-        </div>
-      )}
-    </div>
-  );
 }
 
 export function Collectibles({
@@ -279,6 +118,13 @@ export function Collectibles({
     piece: Piece;
     initialPhoto?: Blob;
   }>();
+  const [pricing, setPricing] = useState(false);
+  function finishReview() {
+    setPricing(false);
+    edit(undefined);
+    reset();
+    reload((n) => n + 1);
+  }
   const [request, reload] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -357,7 +203,7 @@ export function Collectibles({
                 e.target.value = "";
                 if (!file) return;
                 try {
-                  const initialPhoto = await preparePhoto(file, 1200);
+                  const initialPhoto = await preparePhoto(file, 2400);
                   setError("");
                   edit({ piece: empty(currency), initialPhoto });
                 } catch {
@@ -381,7 +227,25 @@ export function Collectibles({
       {!items && !error && <p role="status">{t("Loading…")}</p>}
       {items && (
         <>
-          <Totals items={list} />
+          <div className="piece-valuation">
+            <Totals items={list} />
+            {!!list.length && (
+              <button onClick={() => setPricing(true)}>
+                <Sparkles />
+                {t("Estimate all")}
+              </button>
+            )}
+          </div>
+          {pricing && (
+            <PieceReview
+              items={list}
+              provider={provider}
+              aiHeaders={aiHeaders}
+              currency={currency}
+              close={() => setPricing(false)}
+              saved={finishReview}
+            />
+          )}
           {!!list.length && (
             <div className="piece-controls">
               <div className="piece-status">
@@ -574,6 +438,7 @@ export function Collectibles({
           aiHeaders={aiHeaders}
           close={() => edit(undefined)}
           save={done}
+          finishReview={finishReview}
         />
       )}
     </section>
@@ -699,16 +564,8 @@ function Details({
   );
 }
 
-function toBase64(blob: Blob) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1]);
-    reader.onerror = () => reject(Error("Could not read the photo."));
-    reader.readAsDataURL(blob);
-  });
-}
-
 function Editor({
+  finishReview,
   initialPhoto,
   piece,
   item,
@@ -726,8 +583,14 @@ function Editor({
   titles: string[];
   close: () => void;
   save: (item: Item) => void;
+  finishReview: () => void;
 }) {
   const [p, set] = useState(piece);
+  const [autoSearch, setAutoSearch] = useState(true);
+  const [group, setGroup] = useState<ScanGroup>();
+  const [options, setOptions] = useState<string[]>(
+    piece.catalogArt ? [piece.catalogArt] : [],
+  );
   const [photo, changePhoto] = useState<Blob | null | undefined>(initialPhoto);
   const [preview, setPreview] = useState("");
   const [scanner, scan] = useState(false);
@@ -781,143 +644,65 @@ function Editor({
       results(await api<Suggestion[]>("collectibles/search?" + query)),
     );
   }
-  async function research(
-    prediction?: Suggestion & {
-      question?: string;
-      search?: string;
-      clues?: string;
-    },
-  ) {
-    const target = { ...p };
-    if (prediction) {
-      for (const field of [
-        "name",
-        "kind",
-        "franchise",
-        "edition",
-        "manufacturer",
-        "model",
-        "character",
-      ] as const) {
-        if (prediction[field])
-          Object.assign(target, { [field]: prediction[field] });
-      }
-    }
-    const {
-      name,
-      franchise,
-      kind,
-      edition,
-      manufacturer,
-      model,
-      character,
-      heightCm,
-      scale,
-      condition,
-      currency,
-    } = target;
-    const hint = [clues, prediction?.clues].filter(Boolean).join(" ");
+  async function research(prediction?: Prediction) {
+    const target = prediction ? matchDetails(p, prediction) : p;
     ask(prediction?.question || "");
-    const fallback: Suggestion[] = prediction?.name ? [prediction] : [];
-    if (!name || (prediction && !prediction.name)) {
+    if (!target.name || (prediction && !prediction.name)) {
       results([]);
       return;
     }
+    const found = await searchPiece(
+      target,
+      { provider, aiHeaders },
+      prediction,
+      clues,
+    );
+    if (found.question) ask(found.question);
     const known = starters.filter(
       (s) => exampleArt(s) && exampleArt(s) === exampleArt(target),
     );
-    const q = prediction?.search || [name, model].filter(Boolean).join(" ");
-    const lookup =
-      !prediction && code && valid && !p.box
-        ? "barcode=" + code
-        : "q=" + encodeURIComponent(q.slice(0, 240));
-    const [products, web] = await Promise.allSettled([
-      api<Suggestion[]>("collectibles/search?" + lookup),
-      provider === "OpenAI"
-        ? api<{ matches: Suggestion[]; question: string }>(
-            "collectibles/research",
-            {
-              method: "POST",
-              headers: aiHeaders,
-              body: JSON.stringify({
-                name,
-                franchise,
-                kind,
-                edition,
-                manufacturer,
-                model,
-                character,
-                heightCm,
-                scale,
-                condition,
-                currency,
-                clues: hint,
-              }),
-            },
-          )
-        : Promise.resolve({ matches: [], question: "" }),
-    ]);
-    if (web.status === "fulfilled" && web.value.question)
-      ask(web.value.question);
-    const online = web.status === "fulfilled" ? web.value.matches : [];
-    const catalog = products.status === "fulfilled" ? products.value : [];
+    setOptions(
+      [...found.online, ...found.catalog]
+        .map((h) => h.art || exampleArt(h))
+        .filter(Boolean),
+    );
     results([
-      ...online,
+      ...found.online,
       ...known,
-      ...fallback,
-      ...catalog.map((hit) => ({
-        ...hit,
-        kind,
-        estimate:
-          p.box && kind !== "Collector's edition" ? undefined : hit.estimate,
-      })),
+      ...(prediction ? [prediction] : []),
+      ...found.catalog,
     ]);
-    if (web.status === "rejected" && !online.length) notify(web.reason.message);
-    else if (!online.length && !catalog.length)
-      notify("No verified online match. Check the clues and try again.");
+    if (found.message) notify(found.message);
   }
   function pickPhoto(file?: File) {
     if (!file) return;
     void run("Preparing photo…", async () => {
-      changePhoto(await preparePhoto(file, 1200));
+      changePhoto(await preparePhoto(file, 2400));
+      setOptions(p.catalogArt ? [p.catalogArt] : []);
+      set({ ...p, catalogArt: undefined });
       results(undefined);
       ask("");
     });
   }
-  function loadArt(art: string) {
-    void run("Loading photo…", async () => {
-      const res = await fetch(artURL(art));
-      if (!res.ok)
-        throw Error("No catalog photo available. You can add your own.");
-      changePhoto(await preparePhoto(await res.blob(), 1200));
-      notify("Check the suggested details before saving.");
-    });
+  function useCatalogArt(hit: Suggestion) {
+    const art = hit.art || exampleArt(hit);
+    setOptions((prev) => [...new Set([art, ...prev])]);
+    set({ ...(p.name.trim() ? p : matchDetails(p, hit)), catalogArt: art });
+    notify("Only the chosen display photo will be saved.");
   }
   function apply(hit: Suggestion) {
     showExamples(false);
-    const next = { ...p };
-    for (const key of [
-      "name",
-      "kind",
-      "franchise",
-      "character",
-      "edition",
-      "model",
-      "manufacturer",
-      "barcode",
-      "scale",
-      "heightCm",
-    ] as const) {
-      const value = hit[key];
-      if (value) Object.assign(next, { [key]: value });
+    const next = matchDetails(p, hit);
+    const art = hit.art || exampleArt(hit);
+    if (art) {
+      setOptions((prev) => [...new Set([art, ...prev])]);
+      if (!src) next.catalogArt = art;
     }
-    if (hit.box !== undefined) next.box = hit.box;
     set(next);
-    if (!hit.estimate) results(undefined);
+    if (!hits?.some((h) => h.estimate)) results(undefined);
     fail("");
     ask("");
     notify("Check the suggested details before saving.");
-    if (hit.art && !photo && !item?.hasPhoto) loadArt(hit.art);
   }
   const input = (key: keyof Piece, label: string, hint?: string) => (
     <label className="field">
@@ -953,11 +738,12 @@ function Editor({
           void run("Saving…", async () => {
             const body = JSON.stringify({
               details: { ...p, barcode: code },
-              photo:
-                photo === undefined
+              photo: p.catalogArt
+                ? undefined
+                : photo === undefined
                   ? undefined
                   : photo
-                    ? await toBase64(photo)
+                    ? await toBase64(await preparePhoto(photo, 1200))
                     : "",
             });
             save(
@@ -972,7 +758,7 @@ function Editor({
         <fieldset disabled={!!busy}>
           <div className="piece-intro">
             <div>
-              <Art piece={p} src={src} />
+              <Art piece={p} src={p.catalogArt ? undefined : src} />
               <label className="btn file">
                 <ImagePlus />
                 {t(src ? "Change photo" : "Add photo")}
@@ -1009,7 +795,7 @@ function Editor({
                     results(undefined);
                   }}
                 >
-                  {t("Remove photo")}
+                  {t(p.catalogArt ? "Discard my photo" : "Remove photo")}
                 </button>
               )}
             </div>
@@ -1078,6 +864,13 @@ function Editor({
               </small>
             </div>
           </div>
+          <PhotoChoice
+            piece={p}
+            own={src}
+            replacing={!!item?.hasPhoto}
+            options={options}
+            choose={(catalogArt) => set({ ...p, catalogArt })}
+          />
           <div className="piece-ai">
             <label className="field">
               {t("Identification clues")}
@@ -1089,6 +882,23 @@ function Editor({
               />
             </label>
             {question && <p role="status">{question}</p>}
+            {src && (
+              <label className="select">
+                <input
+                  type="checkbox"
+                  checked={autoSearch}
+                  onChange={(e) => setAutoSearch(e.target.checked)}
+                />{" "}
+                {t("Find prices for each selected piece in group photos")}
+              </label>
+            )}
+            {src && (
+              <small>
+                {t(
+                  "Scan up to 20 pieces. Each price lookup runs a separate search.",
+                )}
+              </small>
+            )}
             {src && (
               <button
                 className="primary"
@@ -1103,11 +913,7 @@ function Editor({
                         return res.blob();
                       })());
                     const prediction = await api<
-                      Suggestion & {
-                        question?: string;
-                        search?: string;
-                        clues?: string;
-                      }
+                      Prediction | { pieces: Prediction[] }
                     >("scan?target=collectible", {
                       method: "POST",
                       body: image,
@@ -1116,7 +922,22 @@ function Editor({
                         "X-Collectible-Clues": encodeURIComponent(clues),
                       },
                     });
-                    await research(prediction);
+                    if ("pieces" in prediction) {
+                      if (!prediction.pieces.length)
+                        throw Error(
+                          "No clear match. Try a closer photo or enter details manually.",
+                        );
+                      if (prediction.pieces.length > 1) {
+                        setGroup({
+                          pieces: prediction.pieces,
+                          image,
+                          clues,
+                          autoSearch,
+                        });
+                        return;
+                      }
+                      await research(prediction.pieces[0]);
+                    } else await research(prediction);
                   })
                 }
               >
@@ -1197,11 +1018,12 @@ function Editor({
                       </a>
                     )}
                     {(hit.art || exampleArt(hit)) && (
-                      <button
-                        type="button"
-                        onClick={() => loadArt(hit.art || exampleArt(hit))}
-                      >
-                        {t("Use photo")}
+                      <button type="button" onClick={() => useCatalogArt(hit)}>
+                        {t(
+                          official(hit.art || exampleArt(hit))
+                            ? "Use official photo"
+                            : "Use catalog photo",
+                        )}
                       </button>
                     )}
                     {hit.estimate &&
@@ -1411,6 +1233,17 @@ function Editor({
           </div>
         </div>
       </form>
+      {group && (
+        <PieceReview
+          group={group}
+          items={items}
+          aiHeaders={aiHeaders}
+          provider={provider}
+          currency={p.currency}
+          close={() => setGroup(undefined)}
+          saved={finishReview}
+        />
+      )}
       {scanner && (
         <Modal title={t("Scan barcode")} close={() => scan(false)}>
           <Barcode

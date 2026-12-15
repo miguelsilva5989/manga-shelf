@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"image"
 	_ "image/png"
@@ -150,7 +151,7 @@ var exampleSources = map[string]string{
 	"monolith":  "https://static.wixstatic.com/media/52610a_4a371947f3bd49db9865cebc42a29a06~mv2.png",
 	"steelbook": "https://static.wixstatic.com/media/52610a_f26a1a2faa2b48e8ab8a138f5f877813~mv2.png",
 	"stalker":   "https://storage.googleapis.com/plaion-helpcenter-static-eu/assets/f933cfa3-8641-4ed6-852c-62f6a320c605.jpg",
-	"frieren":   "https://mediacdn.aent-m.com/prod-img/500/52/4293652-3102616.jpg",
+	"frieren":   "https://www.goodsmile.com/gsc-webrevo-sdk-storage-prd/product/image/56111/751f1215c9303dc1cfbfb03e3d3b4dfb.jpg",
 }
 var exampleCache sync.Map
 
@@ -190,4 +191,41 @@ func collectibleArt(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "image/"+format)
 	w.Write(data)
+}
+
+// Product pages sometimes supply a photo even when image search did not.
+// Restrict both the page and its declared image to the same manufacturer ID.
+var smileProduct = regexp.MustCompile(`^https://www\.goodsmile\.com/(en|ja|zh)/product/([0-9]+)/([a-zA-Z0-9_+.~-]|%2[Bb]|%20)+$`)
+var smileImage = regexp.MustCompile(`<meta\s+property="og:image"\s+content="([^"]+)"`)
+
+func manufacturerImage(ctx context.Context, source string) string {
+	match := smileProduct.FindStringSubmatch(source)
+	if match == nil || strings.Contains(source, "..") {
+		return ""
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", source, nil)
+	if err != nil {
+		return ""
+	}
+	res, err := productClient.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		return ""
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, 256<<10))
+	if err != nil {
+		return ""
+	}
+	image := smileImage.FindSubmatch(data)
+	if image == nil {
+		return ""
+	}
+	link := string(image[1])
+	if allowedProductArt(link) && strings.HasPrefix(link, "https://www.goodsmile.com/gsc-webrevo-sdk-storage-prd/product/image/"+match[2]+"/") {
+		return link
+	}
+	return ""
 }
