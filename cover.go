@@ -21,7 +21,7 @@ func (s *shelf) cover(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Content-Type", http.DetectContentType(data))
 		w.Write(data)
 		return
 	case http.MethodPut:

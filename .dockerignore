@@ -19,3 +19,4 @@
 !public/icon.svg
 !public/theme.js
 !public/manifest.webmanifest
+!public/sw.js

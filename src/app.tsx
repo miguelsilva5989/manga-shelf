@@ -1,3 +1,4 @@
+import { LibraryTools, type Valuation } from "./library-tools";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createInertiaApp } from "@inertiajs/react";
@@ -45,9 +46,13 @@ import "./account.css";
 import "./density.css";
 import { ReleaseTray, StoreSettings } from "./shopping";
 import "./shopping.css";
+import "./extras.css";
+import { TitleSuggestions } from "./suggest";
+import { CoverStatus } from "./covers";
 import { Login, Account, ThemeSwitch } from "./account";
 
 type Props = {
+  valuation: Valuation;
   books: Book[];
   providers: Record<string, { name: string; model: string; hasKey: boolean }>;
   defaultProvider: string;
@@ -98,6 +103,7 @@ const methods = [
 ] as const;
 const count = (n: number, s: string) => n + " " + s + (n === 1 ? "" : "s");
 function Library({
+  valuation,
   books: initial,
   marketplace,
   marketplaces,
@@ -118,6 +124,7 @@ function Library({
   const [books, setBooks] = useState(initial);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const [mode, setMode] = useState<Mode>();
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [error, setError] = useState("");
@@ -206,9 +213,24 @@ function Library({
     if (next === "manual") review([blank()], "manual");
   }
   function review(items: Book[], from: Mode) {
+    setSuggesting(false);
     const checked: Book[] = [];
     setDrafts(
       items.map((original) => {
+        const known = /^(look back|goodbye?,? eri)$/i.test(
+          original.title.trim(),
+        );
+        const standalone =
+          from === "edit"
+            ? !original.volume
+            : from === "manual"
+              ? false
+              : known ||
+                original.standalone ||
+                (!original.volume &&
+                  from === "shelf" &&
+                  original.standalone === undefined);
+        if (standalone) original = { ...original, volume: "" };
         const b =
           from === "barcode" || from === "shelf"
             ? matchScan(original, groups)
@@ -222,7 +244,7 @@ function Library({
               (a) => matches(a, b) || possible(a, b),
             ));
         if (selected) checked.push(b);
-        return { ...b, selected, matched };
+        return { ...b, selected, matched, standalone: !!standalone };
       }),
     );
     setMode("review");
@@ -323,11 +345,13 @@ function Library({
     drafts.slice(0, i).some((a) => a.selected && matches(a, b));
   const chosen = drafts.filter((b, i) => b.selected && !duplicate(b, i));
   const invalidIsbn = chosen.some((b) => b.isbn && !validCode(b.isbn));
-  const incomplete = chosen.find((b) => !b.title.trim() || !b.volume.trim());
+  const incomplete = chosen.find(
+    (b) => !b.title.trim() || (!b.standalone && !b.volume.trim()),
+  );
   const missingField =
     incomplete &&
     (!incomplete.title.trim()
-      ? !incomplete.volume.trim()
+      ? !incomplete.standalone && !incomplete.volume.trim()
         ? "series and volume number"
         : "series title"
       : "volume number");
@@ -551,7 +575,25 @@ function Library({
             </div>
           </section>
         </div>
+        <LibraryTools
+          initial={valuation}
+          books={books}
+          groups={groups}
+          finished={(msg) => {
+            setMessage(msg);
+            setFilter(false);
+            setQuery("");
+            void refresh().catch(() =>
+              setMessage("Imported. Reload to see your books."),
+            );
+          }}
+        />
         <ReleaseTray groups={groups} region={region} />
+        <CoverStatus
+          books={books}
+          refresh={refresh}
+          edit={(b) => review([b], "edit")}
+        />
         <section className="collection">
           <div className="row tools">
             <h2>
@@ -645,7 +687,10 @@ function Library({
               {mode === "isbnScan" && (
                 <>
                   <p className="muted">
-                    {drafts[0].title} · Vol. {drafts[0].volume}
+                    {drafts[0].title}
+                    {drafts[0].volume
+                      ? " · Vol. " + drafts[0].volume
+                      : " · One-shot"}
                   </p>
                   <Barcode onRead={returnToVolume} fillOnly />
                   <button className="link" onClick={() => setMode("isbnPhoto")}>
@@ -765,8 +810,8 @@ function Library({
                             {owned
                               ? "Already on your shelf"
                               : "Repeated in this scan"}{" "}
-                            · {owned?.title || b.title} #
-                            {owned?.volume || b.volume}
+                            · {owned?.title || b.title}{" "}
+                            {b.volume ? "#" + b.volume : " · One-shot"}
                           </div>
                         ) : possibleMatch ? (
                           <div className="notice warning">
@@ -795,17 +840,23 @@ function Library({
                               }
                               maxLength={180}
                               value={b.title}
-                              onChange={(e) =>
-                                change(i, { title: e.target.value })
-                              }
+                              onChange={(e) => {
+                                change(i, { title: e.target.value });
+                                setSuggesting(source === "manual");
+                              }}
                             />
                           </label>
                           <label>
                             Volume
                             <input
-                              placeholder="Volume no."
+                              placeholder={
+                                b.standalone ? "One-shot" : "Volume no."
+                              }
+                              disabled={b.standalone}
                               aria-invalid={
-                                source === "barcode" && !b.volume.trim()
+                                source === "barcode" &&
+                                !b.standalone &&
+                                !b.volume.trim()
                               }
                               maxLength={20}
                               value={b.volume}
@@ -815,6 +866,27 @@ function Library({
                             />
                           </label>
                         </div>
+                        {suggesting && (
+                          <TitleSuggestions
+                            book={b}
+                            groups={groups}
+                            choose={(patch) => {
+                              change(i, patch);
+                              setSuggesting(false);
+                            }}
+                          />
+                        )}
+                        <button
+                          className="oneshot"
+                          type="button"
+                          aria-pressed={!!b.standalone}
+                          onClick={() =>
+                            change(i, { standalone: !b.standalone, volume: "" })
+                          }
+                        >
+                          {b.standalone && <Check />} One-shot · no volume
+                          number
+                        </button>
                         <label className="field">
                           Edition or publisher
                           <input

@@ -31,3 +31,33 @@ func TestJacketHosts(t *testing.T) {
 		}
 	}
 }
+
+func TestPublisherJackets(t *testing.T) {
+	b := Book{Title: "Look Back", Kind: "Manga", Language: "en", Edition: "VIZ"}
+	const vizPage = `<a href="/manga-books/manga/look-back/product/7195" class="product-thumb">
+ <img data-original="https://dw9to29mmj727.cloudfront.net/products/1974734641.jpg" /></a>`
+	if !b.normalize() || listingArt(b, vizPage) == "" {
+		t.Fatal(b)
+	}
+	b.Volume = "1"
+	if listingArt(b, vizPage) != "" {
+		t.Fatal("one-shot used for numbered volume")
+	}
+	b.Title = "Darling in the Franxx"
+	b.Volume = "1-2"
+	const prhPage = `<img src="https://images2.penguinrandomhouse.com/cover/9781638581437" class="cover img-responsive" alt="DARLING in the FRANXX Vol. 1-2">`
+	if listingArt(b, prhPage) == "" || isbn10("9781974734641") != "1974734641" {
+		t.Fatal("range or ISBN conversion")
+	}
+}
+func TestManhwaCover(t *testing.T) {
+	b := Book{Title: "Solo Leveling: Side Stories", Kind: "Manhwa", Language: "en", Edition: "Ize Press", Volume: "14"}
+	const page = `<a href="/titles/9798400904646-solo-leveling-vol-14-comic" class="hovered-shadow"><img class="test" src="https://images.yenpress.com/imgs/9798400904646.jpg?w=285&amp;h=422"></a>`
+	if listingArt(b, page) != "https://images.yenpress.com/imgs/9798400904646.jpg?w=285&h=422" {
+		t.Fatal("missing comic")
+	}
+	b.Kind = "Light novel"
+	if listingArt(b, page) != "" || listingURL(b) != "" {
+		t.Fatal("wrong format")
+	}
+}

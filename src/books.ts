@@ -22,6 +22,7 @@ export const kinds = [
   "Other",
 ];
 export type Release = {
+  usd?: number;
   number: number;
   date: string;
   published?: boolean;
@@ -45,6 +46,9 @@ export type Book = {
   report?: Report;
   cover?: number;
   artwork?: boolean;
+  lookupIssue?: string;
+  retryAt?: number;
+  standalone?: boolean;
   inferred?: string;
   id?: number;
   title: string;
@@ -105,6 +109,7 @@ export function group(books: Book[]) {
     const saved = items.find((b) => b.report)?.report;
     // A changed ISBN can identify a different print run. Require a fresh check.
     const report =
+      numbers.size > 0 &&
       saved &&
       !items.some(
         (b) =>

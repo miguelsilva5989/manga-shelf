@@ -78,7 +78,7 @@ test("shelf review, manual correction, gaps, skipping uncertain items, key overr
     });
   });
   await page.getByRole("button", { name: /Scan bookshelf/ }).click();
-  const details = page.locator("summary");
+  const details = page.locator("dialog summary");
   if (await details.count()) await details.click();
   await page.getByLabel(/OpenAI API key/).fill("test-only");
   await page.locator("input[type=file]").last().setInputFiles("public/512.png");
@@ -154,8 +154,8 @@ test("manually add a missed spine, then fix its volume number", async ({
     }),
   );
   await page.getByRole("button", { name: /Scan bookshelf/ }).click();
-  if (await page.locator("summary").count())
-    await page.locator("summary").click();
+  if (await page.locator("dialog summary").count())
+    await page.locator("dialog summary").click();
   await page.getByLabel(/OpenAI API key/).fill("test-only");
   await page.locator("input[type=file]").last().setInputFiles("public/192.png");
   await page.getByRole("button", { name: "Analyze photo" }).click();
@@ -741,8 +741,8 @@ test("photo review reconciles a verified subtitle and imprint without crossing l
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page.locator(".series")).toContainText(series.title);
   await page.getByRole("button", { name: /Scan bookshelf/ }).click();
-  if (await page.locator("summary").count())
-    await page.locator("summary").click();
+  if (await page.locator("dialog summary").count())
+    await page.locator("dialog summary").click();
   await page.getByLabel(/OpenAI API key/).fill("test-only");
   await page
     .locator("dialog input[type=file]")

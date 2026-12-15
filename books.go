@@ -59,21 +59,24 @@ WITH editions AS (
 ) `
 
 type Book struct {
-	Binding   string  `json:"binding,omitempty"`
-	Evidence  string  `json:"evidence,omitempty"`
-	Inferred  string  `json:"inferred,omitempty"`
-	Artwork   bool    `json:"artwork,omitempty"`
-	ID        int64   `json:"id,omitempty"`
-	Title     string  `json:"title"`
-	Volume    string  `json:"volume"`
-	Edition   string  `json:"edition"`
-	ISBN      string  `json:"isbn"`
-	Language  string  `json:"language"`
-	Kind      string  `json:"kind"`
-	Label     string  `json:"label,omitempty"`
-	Cover     int64   `json:"cover,omitempty"`
-	Report    *Report `json:"report,omitempty"`
-	Uncertain bool    `json:"uncertain,omitempty"`
+	Binding     string  `json:"binding,omitempty"`
+	Evidence    string  `json:"evidence,omitempty"`
+	Inferred    string  `json:"inferred,omitempty"`
+	LookupIssue string  `json:"lookupIssue,omitempty"`
+	RetryAt     int64   `json:"retryAt,omitempty"`
+	Standalone  bool    `json:"standalone"`
+	Artwork     bool    `json:"artwork,omitempty"`
+	ID          int64   `json:"id,omitempty"`
+	Title       string  `json:"title"`
+	Volume      string  `json:"volume"`
+	Edition     string  `json:"edition"`
+	ISBN        string  `json:"isbn"`
+	Language    string  `json:"language"`
+	Kind        string  `json:"kind"`
+	Label       string  `json:"label,omitempty"`
+	Cover       int64   `json:"cover,omitempty"`
+	Report      *Report `json:"report,omitempty"`
+	Uncertain   bool    `json:"uncertain,omitempty"`
 }
 
 func validISBN(v string) bool {
@@ -117,7 +120,7 @@ func (b *Book) normalize() bool {
 	b.Edition = strings.Join(strings.Fields(b.Edition), " ")
 	b.Volume = zeros.ReplaceAllString(strings.TrimSpace(b.Volume), "$1")
 	b.ISBN = strings.NewReplacer("-", "", " ", "").Replace(b.ISBN)
-	return b.Title != "" && b.Volume != "" && utf8.RuneCountInString(b.Title) <= 180 && utf8.RuneCountInString(b.Edition) <= 120 && utf8.RuneCountInString(b.Volume) <= 20 && (b.ISBN == "" || validISBN(b.ISBN))
+	return b.Title != "" && utf8.RuneCountInString(b.Title) <= 180 && utf8.RuneCountInString(b.Edition) <= 120 && utf8.RuneCountInString(b.Volume) <= 20 && (b.ISBN == "" || validISBN(b.ISBN))
 }
 func (s *shelf) save(w http.ResponseWriter, r *http.Request) {
 	var books []Book
@@ -131,6 +134,9 @@ func (s *shelf) save(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.insertBooks(w, r, books, false)
+}
+func (s *shelf) insertBooks(w http.ResponseWriter, r *http.Request, books []Book, labels bool) {
 	ctx := r.Context()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -146,6 +152,12 @@ func (s *shelf) save(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		n, _ := result.RowsAffected()
+		if n == 1 && labels && b.Label != "" {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO collections(title,edition,language,kind,label) VALUES(lower($1),lower($2),$3,$4,$5) ON CONFLICT(title,edition,language,kind) DO UPDATE SET label=excluded.label WHERE collections.label=''`, b.Title, b.Edition, b.Language, b.Kind, b.Label); err != nil {
+				problem(w, 500, "Could not import shelves. No changes were made.")
+				return
+			}
+		}
 		added += n
 	}
 	if err := tx.Commit(); err != nil {

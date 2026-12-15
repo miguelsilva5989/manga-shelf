@@ -77,7 +77,7 @@ export function Classification({
   );
 }
 // A small calico peeks over the shelf edge.
-function ShelfKitten() {
+export function ShelfKitten() {
   return (
     <svg className="kitten" viewBox="0 0 74 40" fill="none" aria-hidden="true">
       <g
@@ -131,7 +131,11 @@ function Cover({ book, release }: { book: Book; release?: Release }) {
           referrerPolicy="no-referrer"
           src={src}
           onError={() => setFailed((f) => [...f, src])}
-          alt={book.title + ", volume " + book.volume + " cover"}
+          alt={
+            book.title +
+            (book.volume ? ", volume " + book.volume : "") +
+            " cover"
+          }
         />
       ) : (
         <span className="plain-cover" title="No cover available">
@@ -449,7 +453,11 @@ function VolumeDetails({
   const book = items[index];
   const entry = report?.releases.find((v) => v.number === Number(book.volume));
   return (
-    <Modal title={"Volume " + book.volume} close={close} wide>
+    <Modal
+      title={book.volume ? "Volume " + book.volume : "One-shot"}
+      close={close}
+      wide
+    >
       <div className="volume-detail" aria-live="polite">
         <Cover key={book.id} book={book} release={entry} />
         <div>
@@ -622,7 +630,10 @@ function Series({
       setBusy("");
     }
   }
-  const owned = items.length + (items.length === 1 ? " volume" : " volumes");
+  const oneShot = items.every((b) => !b.volume);
+  const owned = oneShot
+    ? "One-shot"
+    : items.length + (items.length === 1 ? " volume" : " volumes");
   const last = released.at(-1);
   const subtitle = missing.length
     ? "Missing · " + ranges(missing.map((v) => v.number))
@@ -684,12 +695,14 @@ function Series({
             <span className="imprint-name">{first.edition}</span>
             <span className="owned-count">{owned}</span>
           </span>
-          <Spines
-            items={items.map((b) => b.volume)}
-            open={(i) => openVolume(items[i])}
-            showAll={showAll}
-            gaps={possibleGaps.concat(missing.map((v) => v.number))}
-          />
+          {!oneShot && (
+            <Spines
+              items={items.map((b) => b.volume)}
+              open={(i) => openVolume(items[i])}
+              showAll={showAll}
+              gaps={possibleGaps.concat(missing.map((v) => v.number))}
+            />
+          )}
           {subtitle && (
             <span
               className={
@@ -728,20 +741,22 @@ function Series({
               <FolderPen />
               Organize
             </button>
-            <button
-              className="check-catalog"
-              disabled={!!busy}
-              onClick={() =>
-                language
-                  ? run("Checking releases…", async () => {
-                      await api(prefix + "/check", { method: "POST" });
-                    })
-                  : setDraft(first)
-              }
-            >
-              <RefreshCw />
-              {busy || (language ? "Check releases" : "Set language")}
-            </button>
+            {!oneShot && (
+              <button
+                className="check-catalog"
+                disabled={!!busy}
+                onClick={() =>
+                  language
+                    ? run("Checking releases…", async () => {
+                        await api(prefix + "/check", { method: "POST" });
+                      })
+                    : setDraft(first)
+                }
+              >
+                <RefreshCw />
+                {busy || (language ? "Check releases" : "Set language")}
+              </button>
+            )}
           </div>
           {draft && (
             <form
@@ -799,17 +814,28 @@ function Series({
                   <button
                     className="volume-cover"
                     type="button"
-                    aria-label={"View volume " + b.volume + " details"}
+                    aria-label={
+                      b.volume
+                        ? "View volume " + b.volume + " details"
+                        : "View one-shot details"
+                    }
                     aria-haspopup="dialog"
                     onClick={() => openVolume(b)}
                   >
                     <Cover book={b} release={release(b)} />
                   </button>
+                  {b.lookupIssue && (
+                    <span className="cover-miss">Cover unavailable</span>
+                  )}
                   {dense && (
                     <button
                       type="button"
                       className="volume-toggle"
-                      aria-label={"Volume " + b.volume + " options"}
+                      aria-label={
+                        b.volume
+                          ? "Volume " + b.volume + " options"
+                          : "One-shot options"
+                      }
                       aria-expanded={selectedVolume === b.id}
                       onClick={() => {
                         selectVolume(
@@ -819,14 +845,19 @@ function Series({
                       }}
                     >
                       <span>
-                        Vol. {b.volume} <ChevronDown />
+                        {b.volume ? "Vol. " + b.volume : "One-shot"}{" "}
+                        <ChevronDown />
                       </span>
                     </button>
                   )}
                   {(!dense || selectedVolume === b.id) && (
                     <>
                       <div>
-                        {!dense && <strong>Vol. {b.volume}</strong>}
+                        {!dense && (
+                          <strong>
+                            {b.volume ? "Vol. " + b.volume : "One-shot"}
+                          </strong>
+                        )}
                         <small>{b.isbn || release(b)?.isbn || "No ISBN"}</small>
                       </div>
                       <div className="book-actions">
@@ -865,7 +896,9 @@ function Series({
                                 type="file"
                                 accept="image/*"
                                 aria-label={
-                                  "Choose cover for volume " + b.volume
+                                  b.volume
+                                    ? "Choose cover for volume " + b.volume
+                                    : "Choose cover for one-shot"
                                 }
                                 disabled={!!busy}
                                 onChange={(e) => {
@@ -887,13 +920,21 @@ function Series({
                               />
                             </label>
                             <button
-                              aria-label={"Edit volume " + b.volume}
+                              aria-label={
+                                b.volume
+                                  ? "Edit volume " + b.volume
+                                  : "Edit one-shot"
+                              }
                               onClick={() => edit(b)}
                             >
                               <PencilLine />
                             </button>
                             <button
-                              aria-label={"Remove volume " + b.volume}
+                              aria-label={
+                                b.volume
+                                  ? "Remove volume " + b.volume
+                                  : "Remove one-shot"
+                              }
                               onClick={() => setConfirm(b.id)}
                             >
                               <Trash2 />
@@ -921,117 +962,119 @@ function Series({
                 </div>
               ))}
             </div>
-            <div className="releases">
-              <h4>{language ? language + " releases" : "Release dates"}</h4>
-              {report?.url.includes("elfen-lied-omnibus") && (
-                <p>Counting the Dark Horse omnibus edition.</p>
-              )}
-              {report ? (
-                <>
-                  <p>
-                    <a target="_blank" rel="noreferrer" href={report.url}>
-                      {report.source}
-                      <ArrowUpRight />
-                    </a>{" "}
-                    · Checked {date(report.checked)}
-                    {report.partial ? " · Partial catalog" : ""}
-                  </p>
-                  {last && (
+            {!oneShot && (
+              <div className="releases">
+                <h4>{language ? language + " releases" : "Release dates"}</h4>
+                {report?.url.includes("elfen-lied-omnibus") && (
+                  <p>Counting the Dark Horse omnibus edition.</p>
+                )}
+                {report ? (
+                  <>
                     <p>
-                      Latest verified volume{" "}
-                      <a href={last.url} target="_blank" rel="noreferrer">
-                        {last.number}
+                      <a target="_blank" rel="noreferrer" href={report.url}>
+                        {report.source}
+                        <ArrowUpRight />
                       </a>{" "}
-                      {last.date && " · " + date(last.date)}
+                      · Checked {date(report.checked)}
+                      {report.partial ? " · Partial catalog" : ""}
                     </p>
-                  )}
-                  {missing.length > 0 ? (
-                    <>
-                      <h5>Released and missing · {missing.length}</h5>
-                      <div className="wanted">
-                        {missing.map((v) => (
-                          <button
-                            key={v.number}
-                            title={
-                              "Add volume " +
-                              v.number +
-                              (v.date ? " · " + date(v.date) : "")
-                            }
-                            aria-label={"Add volume " + v.number}
-                            onClick={() => add(fromRelease(v.number, v.isbn))}
-                          >
-                            <Plus />
-                            {v.number}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <p>No missing volumes among the verified releases.</p>
-                  )}
-                  <ShoppingOptions group={g} region={region} />
-                  {upcoming.map((v) => (
-                    <p key={v.number}>
-                      Upcoming ·{" "}
-                      <a target="_blank" rel="noreferrer" href={v.url}>
-                        Vol. {v.number}
-                      </a>{" "}
-                      · {date(v.date)}
-                    </p>
-                  ))}
-                </>
-              ) : (
-                <p>
-                  {language
-                    ? "Releases are checked automatically. You can also check this edition now."
-                    : "Choose the language printed in these books to check releases."}
-                </p>
-              )}
-              {previous.length > 0 && (
-                <div className="previous">
-                  {confirmPrevious === previousRange ? (
-                    <>
+                    {last && (
                       <p>
-                        Mark {previous.length === 1 ? "volume" : "volumes"}{" "}
-                        <strong>{previousRange}</strong> as owned in this
-                        edition?
-                        {possibleGaps.length > 0 &&
-                          " Unverified numbers will be added without an ISBN."}
+                        Latest verified volume{" "}
+                        <a href={last.url} target="_blank" rel="noreferrer">
+                          {last.number}
+                        </a>{" "}
+                        {last.date && " · " + date(last.date)}
                       </p>
-                      <div className="wanted">
-                        <button
-                          disabled={!!busy}
-                          onClick={() => setConfirmPrevious("")}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          disabled={!!busy}
-                          className="primary"
-                          onClick={() => run("Adding volumes…", addPrevious)}
-                        >
-                          Add {previous.length}{" "}
-                          {previous.length === 1 ? "volume" : "volumes"}
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <button
-                      disabled={!!busy}
-                      onClick={() => setConfirmPrevious(previousRange)}
-                    >
-                      <BookCopy /> Add all previous ·{" "}
-                      {previousRange.length > 22
-                        ? previous.length + " volumes"
-                        : previousRange}
-                    </button>
-                  )}
-                </div>
-              )}
-              {possibleGaps.length > 0 && (
-                <p>Unverified gaps · {ranges(possibleGaps)}</p>
-              )}
-            </div>
+                    )}
+                    {missing.length > 0 ? (
+                      <>
+                        <h5>Released and missing · {missing.length}</h5>
+                        <div className="wanted">
+                          {missing.map((v) => (
+                            <button
+                              key={v.number}
+                              title={
+                                "Add volume " +
+                                v.number +
+                                (v.date ? " · " + date(v.date) : "")
+                              }
+                              aria-label={"Add volume " + v.number}
+                              onClick={() => add(fromRelease(v.number, v.isbn))}
+                            >
+                              <Plus />
+                              {v.number}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <p>No missing volumes among the verified releases.</p>
+                    )}
+                    <ShoppingOptions group={g} region={region} />
+                    {upcoming.map((v) => (
+                      <p key={v.number}>
+                        Upcoming ·{" "}
+                        <a target="_blank" rel="noreferrer" href={v.url}>
+                          Vol. {v.number}
+                        </a>{" "}
+                        · {date(v.date)}
+                      </p>
+                    ))}
+                  </>
+                ) : (
+                  <p>
+                    {language
+                      ? "Releases are checked automatically. You can also check this edition now."
+                      : "Choose the language printed in these books to check releases."}
+                  </p>
+                )}
+                {previous.length > 0 && (
+                  <div className="previous">
+                    {confirmPrevious === previousRange ? (
+                      <>
+                        <p>
+                          Mark {previous.length === 1 ? "volume" : "volumes"}{" "}
+                          <strong>{previousRange}</strong> as owned in this
+                          edition?
+                          {possibleGaps.length > 0 &&
+                            " Unverified numbers will be added without an ISBN."}
+                        </p>
+                        <div className="wanted">
+                          <button
+                            disabled={!!busy}
+                            onClick={() => setConfirmPrevious("")}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            disabled={!!busy}
+                            className="primary"
+                            onClick={() => run("Adding volumes…", addPrevious)}
+                          >
+                            Add {previous.length}{" "}
+                            {previous.length === 1 ? "volume" : "volumes"}
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <button
+                        disabled={!!busy}
+                        onClick={() => setConfirmPrevious(previousRange)}
+                      >
+                        <BookCopy /> Add all previous ·{" "}
+                        {previousRange.length > 22
+                          ? previous.length + " volumes"
+                          : previousRange}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {possibleGaps.length > 0 && (
+                  <p>Unverified gaps · {ranges(possibleGaps)}</p>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

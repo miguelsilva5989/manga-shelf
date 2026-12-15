@@ -38,12 +38,13 @@ func main() {
 	must(err)
 	defer db.Close()
 	db.SetMaxOpenConns(6)
-	_, err = db.Exec(schema + accountSchema + artworkSchema + marketplaceSchema)
+	_, err = db.Exec(schema + accountSchema + artworkSchema + marketplaceSchema + notificationSchema + valuationSchema)
 	must(err)
 	if len(os.Args) > 1 && os.Args[1] == "set-password" {
 		must(setPassword(db))
 		return
 	}
+	must(initNotifications(db))
 	account := &account{db: db}
 	selected, all, err := providers()
 	must(err)
@@ -83,11 +84,12 @@ func main() {
 					return web.Fail(err)
 				}
 				var region string
-				if err := db.QueryRowContext(req.Context(), "SELECT marketplace FROM shelf_preferences WHERE singleton").Scan(&region); err != nil {
+				var value valuation
+				if err := db.QueryRowContext(req.Context(), "SELECT marketplace,valuation FROM shelf_preferences WHERE singleton").Scan(&region, &value); err != nil {
 					return web.Fail(err)
 				}
 				return inertia.Render("Library", inertia.Props{
-					"marketplace": region, "marketplaces": marketplaces,
+					"valuation": value, "marketplace": region, "marketplaces": marketplaces,
 					"books": books, "providers": s.providers, "defaultProvider": s.defaultProvider,
 					"username": username, "hosted": hosted, "desktop": !hosted && req.TLS == nil,
 				})
@@ -107,17 +109,25 @@ func main() {
 	} else {
 		mux.Handle("/api/", api)
 	}
+	for _, method := range []string{"GET", "PUT", "DELETE"} {
+		api.HandleFunc(method+" /api/notifications", s.notifications)
+	}
 	api.HandleFunc("GET /api/marketplace", s.marketplace)
 	api.HandleFunc("PUT /api/marketplace", s.marketplace)
 	api.HandleFunc("GET /api/books", s.library)
+	api.HandleFunc("PUT /api/valuation", s.saveValuation)
+	api.HandleFunc("GET /api/export", s.exportBooks)
+	api.HandleFunc("POST /api/import", s.importBooks)
 	api.HandleFunc("POST /api/books", logOperation("save", s.save))
 	api.HandleFunc("PUT /api/books/{id}", s.update)
 	api.HandleFunc("DELETE /api/books/{id}", s.remove)
 	api.HandleFunc("PUT /api/books/{id}/collection", s.organize)
+	api.HandleFunc("POST /api/books/{id}/retry-cover", s.retryCover)
 	api.HandleFunc("POST /api/books/{id}/check", s.check)
 	for _, method := range []string{"GET", "PUT", "DELETE"} {
 		api.HandleFunc(method+" /api/books/{id}/cover", s.cover)
 	}
+	api.HandleFunc("GET /api/suggest", s.suggest)
 	api.HandleFunc("GET /api/isbn/{isbn}", logOperation("isbn", s.lookup))
 	api.HandleFunc("POST /api/scan", s.scan)
 	if !hosted {
@@ -125,6 +135,7 @@ func main() {
 		mux.HandleFunc("POST /api/revoke", s.pairing.revoke)
 	}
 	mux.Handle("/", http.FileServer(http.Dir("public")))
+	go s.notificationWorker(context.Background())
 	go s.artworkWorker(context.Background())
 	go s.releaseWorker(context.Background())
 	log.Println("Manga Shelf listening on", addr)
@@ -175,6 +186,7 @@ func (s *shelf) library(w http.ResponseWriter, r *http.Request) {
 }
 func (s *shelf) list(ctx context.Context) ([]Book, error) {
 	rows, err := s.db.QueryContext(ctx, groupedBooks+`SELECT id,v.title,volume,v.edition,coalesce(nullif(g.effective,v.edition),''),isbn,v.language,v.kind,v.binding,coalesce(c.label,''),CASE WHEN v.cover IS NOT NULL THEN v.cover_version ELSE 0 END,v.artwork IS NOT NULL,
+ CASE WHEN v.artwork IS NULL AND v.cover IS NULL AND v.next_lookup>now() THEN coalesce(nullif(v.lookup_issue,''),'unmatched') ELSE '' END, coalesce(extract(epoch from v.next_lookup)::bigint,0),
  CASE WHEN row_number() OVER (PARTITION BY lower(v.title),lower(g.effective),v.language,v.kind ORDER BY id DESC)=1 THEN c.report END
  FROM volumes v JOIN grouped g USING (id) LEFT JOIN collections c ON (lower(v.title),lower(g.effective),v.language,v.kind)=(c.title,c.edition,c.language,c.kind) ORDER BY id DESC`)
 	if err != nil {
@@ -185,7 +197,7 @@ func (s *shelf) list(ctx context.Context) ([]Book, error) {
 	for rows.Next() {
 		var b Book
 		var data []byte
-		if err := rows.Scan(&b.ID, &b.Title, &b.Volume, &b.Edition, &b.Inferred, &b.ISBN, &b.Language, &b.Kind, &b.Binding, &b.Label, &b.Cover, &b.Artwork, &data); err != nil {
+		if err := rows.Scan(&b.ID, &b.Title, &b.Volume, &b.Edition, &b.Inferred, &b.ISBN, &b.Language, &b.Kind, &b.Binding, &b.Label, &b.Cover, &b.Artwork, &b.LookupIssue, &b.RetryAt, &data); err != nil {
 			return nil, err
 		}
 		if len(data) > 0 {

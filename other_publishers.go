@@ -42,6 +42,7 @@ func yenProduct(page string, entry Release) (Release, bool) {
 	}
 	entry.Date = d.Format(time.DateOnly)
 	entry.Cover = html.UnescapeString(capture(yenCover, page))
+	entry.USD = cents(capture(yenPrice, page))
 	return entry, true
 }
 func yenEntries(title, page string) []Release {

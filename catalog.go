@@ -22,6 +22,7 @@ import (
 var languages = map[string]string{"en": "eng", "es": "spa", "ja": "jpn", "fr": "fre", "de": "ger", "it": "ita", "pt": "por", "ca": "cat", "ko": "kor", "zh": "chi", "nl": "dut", "pl": "pol", "ru": "rus"}
 
 type Release struct {
+	USD       int `json:"usd,omitempty"`
 	hardcover bool
 	Number    int    `json:"number"`
 	Published bool   `json:"published,omitempty"`
@@ -76,6 +77,9 @@ func product(source, html string, entry Release) (Release, bool) {
 	entry.Date = d.Format(time.DateOnly)
 	entry.ISBN = strings.ReplaceAll(capture(code, html), "-", "")
 	entry.Cover = capture(jacket, html)
+	if source == "VIZ" {
+		entry.USD = cents(capture(printPrice, html))
+	}
 	return entry, err == nil && validISBN(entry.ISBN)
 }
 
@@ -139,7 +143,7 @@ func publisherPage(ctx context.Context, address string) string {
 }
 
 func publisher(ctx context.Context, b Book, owned map[int]string, prior *Report, today string) *Report {
-	if b.Kind != "Manga" {
+	if b.Kind != "Manga" && !soloComic(b) {
 		return nil
 	}
 	title := slug(b.Title)
@@ -148,6 +152,17 @@ func publisher(ctx context.Context, b Book, owned map[int]string, prior *Report,
 	var entries []Release
 	switch b.Language {
 	case "en":
+		if soloComic(b) {
+			source, address = "Yen Press", listingURL(b)
+			entries = comicEntries(publisherPage(ctx, address))
+			break
+		}
+		if title == "dan-da-dan" {
+			title = "dandadan"
+		}
+		if title == "solo-leveling" || title == "solo-leveling-side-stories" {
+			return nil
+		}
 		if address, entries = distributedBooks(ctx, title, edition); len(entries) > 0 {
 			source = distributor
 			break
@@ -398,7 +413,7 @@ func (s *shelf) refreshReleases(parent context.Context, books []Book, b Book, ti
 	defer cancel()
 	today := time.Now().UTC().Format(time.DateOnly)
 	report := publisher(ctx, b, owned, prior, today)
-	if report == nil && (prior == nil || prior.Source == "Open Library") {
+	if !soloComic(b) && slug(b.Title) != "solo-leveling" && report == nil && (prior == nil || prior.Source == "Open Library") {
 		report = openLibrary(ctx, b, owned, today)
 	}
 	if report == nil || (prior != nil && prior.Source == report.Source && len(report.Releases) < len(prior.Releases)) {

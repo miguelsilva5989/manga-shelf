@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"image/jpeg"
+	_ "golang.org/x/image/webp"
+	"image"
+	_ "image/jpeg"
 	"io"
 	"log"
 	"net/http"
@@ -22,6 +24,7 @@ const artworkSchema = `
 ALTER TABLE volumes ADD COLUMN IF NOT EXISTS artwork bytea;
 ALTER TABLE volumes ADD COLUMN IF NOT EXISTS artwork_url text;
 ALTER TABLE volumes ADD COLUMN IF NOT EXISTS next_lookup timestamptz;
+ALTER TABLE volumes ADD COLUMN IF NOT EXISTS lookup_issue text NOT NULL DEFAULT '';
 `
 
 func allowedArtwork(u *url.URL) bool {
@@ -60,11 +63,14 @@ func fetchJacket(ctx context.Context, address string) []byte {
 	if err != nil {
 		return nil
 	}
-	cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || cfg.Width < 70 || cfg.Height < 100 || cfg.Height < cfg.Width || cfg.Width > 2400 || cfg.Height > 3200 {
 		return nil
 	}
-	if _, err = jpeg.Decode(bytes.NewReader(data)); err != nil {
+	if format != "jpeg" && format != "webp" {
+		return nil
+	}
+	if _, _, err = image.Decode(bytes.NewReader(data)); err != nil {
 		return nil
 	}
 	return data
@@ -76,6 +82,7 @@ type jacketResult struct {
 		Editions struct {
 			Docs []struct {
 				Title          string
+				Publisher      []string
 				Language, ISBN []string
 				Cover          int64 `json:"cover_i"`
 			}
@@ -94,10 +101,16 @@ func indexedArt(result jacketResult, title, lang string) jacketIndex {
 	for _, work := range result.Docs {
 		for _, e := range work.Editions.Docs {
 			m := coverSuffix.FindStringSubmatch(standardNumber(e.Title))
-			if m == nil || slug(m[1]) != wanted || len(e.Language) != 1 || e.Language[0] != lang {
+			if len(e.Language) != 1 || e.Language[0] != lang {
 				continue
 			}
-			n := zeros.ReplaceAllString(m[2], "$1")
+			n := ""
+			if slug(e.Title) != wanted {
+				if m == nil || slug(m[1]) != wanted {
+					continue
+				}
+				n = zeros.ReplaceAllString(m[2], "$1")
+			}
 			if e.Cover > 0 {
 				index[n] = append(index[n], fmt.Sprintf("https://covers.openlibrary.org/b/id/%d-M.jpg?default=false", e.Cover))
 			}
@@ -194,34 +207,17 @@ func (s *shelf) downloadArtwork(ctx context.Context) error {
 		return err
 	}
 	cache := map[string]jacketIndex{}
+	pages := map[string]string{}
 	for _, b := range batch {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		urls := []string{}
-		if b.fromReport != "" {
-			urls = append(urls, b.fromReport)
+		data, source, issue := findJacket(ctx, b.Book, b.fromReport, cache, pages)
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
-		if b.ISBN != "" {
-			urls = append(urls, isbnArt(b.ISBN))
-		}
-		if len(urls) == 0 {
-			key := b.Language + "|" + b.Title
-			if _, ok := cache[key]; !ok {
-				cache[key] = lookupArt(ctx, b.Book)
-			}
-			urls = cache[key][b.Volume]
-		}
-		var data []byte
-		var source string
-		for _, u := range urls[:min(3, len(urls))] {
-			if data = fetchJacket(ctx, u); len(data) > 0 {
-				source = u
-				break
-			}
-		}
-		_, err = s.db.ExecContext(ctx, `UPDATE volumes SET artwork=$1,artwork_url=$2,next_lookup=CASE WHEN $1::bytea IS NOT NULL THEN NULL WHEN next_lookup IS NULL THEN now()+interval '10 minutes' ELSE now()+interval '12 hours' END
- WHERE id=$3 AND (title,volume,edition,isbn,language,kind)=($4,$5,$6,$7,$8,$9) AND cover IS NULL AND artwork IS NULL`, data, source, b.ID, b.Title, b.Volume, b.Edition, b.ISBN, b.Language, b.Kind)
+		_, err = s.db.ExecContext(ctx, `UPDATE volumes SET lookup_issue=$10,artwork=$1,artwork_url=$2,next_lookup=CASE WHEN $1::bytea IS NOT NULL THEN NULL WHEN next_lookup IS NULL THEN now()+interval '2 minutes' ELSE now()+interval '6 hours' END
+ WHERE id=$3 AND (title,volume,edition,isbn,language,kind)=($4,$5,$6,$7,$8,$9) AND cover IS NULL AND artwork IS NULL`, data, source, b.ID, b.Title, b.Volume, b.Edition, b.ISBN, b.Language, b.Kind, issue)
 		if err != nil {
 			return err
 		}

@@ -1,0 +1,118 @@
+import { useEffect, useState } from "react";
+import { LibraryBig, Globe } from "lucide-react";
+import { api, normal, languages, type Book, type Collection } from "./books";
+
+export function TitleSuggestions({
+  book,
+  groups,
+  choose,
+}: {
+  book: Book;
+  groups: Collection[];
+  choose: (patch: Partial<Book>) => void;
+}) {
+  const query = normal(book.title);
+  const lang = book.language || "en";
+  const [remote, setRemote] = useState<Book[]>([]);
+  const [status, setStatus] = useState("");
+  const local = groups
+    .map((g) => g.first)
+    .filter(
+      (b) =>
+        normal(b.title).includes(query) &&
+        (!book.language || book.language === b.language),
+    )
+    .slice(0, 4);
+  useEffect(() => {
+    setRemote([]);
+    if (query.replace(/[^\p{L}\p{N}]/gu, "").length < 3) {
+      setStatus("");
+      return;
+    }
+    setStatus("Searching Open Library…");
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const list = await api<Book[]>(
+          "suggest?" + new URLSearchParams({ title: query, lang }),
+          {
+            signal: AbortSignal.any([
+              controller.signal,
+              AbortSignal.timeout(6000),
+            ]),
+          },
+        );
+        if (!controller.signal.aborted) {
+          setRemote(list);
+          setStatus(
+            list.length
+              ? ""
+              : "No online matches. Keep typing or fill in the details.",
+          );
+        }
+      } catch {
+        if (!controller.signal.aborted)
+          setStatus(
+            "Online search unavailable. You can still enter the details.",
+          );
+      }
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, lang]);
+  if (!query || (!local.length && !status && !remote.length)) return null;
+  const display = (b: Book, own: boolean) => (
+    <button
+      type="button"
+      key={b.id || b.title}
+      onClick={() => {
+        const standalone = own
+          ? !b.volume
+          : /^(look back|goodbye?,? eri)$/i.test(b.title);
+        choose({
+          title: b.title,
+          edition: b.inferred || b.edition,
+          language: b.language,
+          kind: b.kind,
+          binding: b.binding || book.binding,
+          standalone,
+          volume: standalone ? "" : book.volume,
+        });
+      }}
+    >
+      {own ? <LibraryBig /> : <Globe />}
+      <span>
+        <strong>{b.title}</strong>
+        <small>
+          {[
+            own ? "On your shelf" : "Catalog",
+            b.kind,
+            languages[b.language || ""],
+            b.inferred || b.edition,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </small>
+      </span>
+    </button>
+  );
+  return (
+    <div className="suggestions" aria-label="Series suggestions">
+      {local.map((b) => display(b, true))}
+      {remote
+        .filter(
+          (b) =>
+            !local.some(
+              (x) =>
+                normal(x.title) === normal(b.title) &&
+                x.language === b.language &&
+                x.kind === b.kind,
+            ),
+        )
+        .map((b) => display(b, false))}
+      {status && <small role="status">{status}</small>}
+    </div>
+  );
+}
