@@ -108,6 +108,25 @@ select:focus-visible {
 .bucket h3 button[aria-expanded="false"] > svg {
   transform: rotate(-90deg);
 }
+.bucket h3 .group-pin {
+  flex: 0 0 38px;
+  min-height: 38px;
+  justify-content: center;
+  margin-inline: -5px;
+  border-radius: 50%;
+}
+.bucket h3 .group-pin:hover,
+.bucket h3 .group-pin[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.bucket h3 .group-pin:hover svg,
+.bucket h3 .group-pin[aria-pressed="true"] svg {
+  color: var(--accent);
+}
+.bucket h3 .group-pin[aria-pressed="true"] svg {
+  fill: currentColor;
+  transform: rotate(35deg);
+}
 .bucket h3 strong {
   font: 760 22px var(--display);
   letter-spacing: -0.03em;

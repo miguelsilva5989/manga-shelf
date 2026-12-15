@@ -23,9 +23,10 @@ unset shelf_password
 
 ## Your library
 
+- Tap the pin beside a group heading to move it to the top. Tap it again to unpin. Each grouping remembers its own pins across devices, with the most recent first. In **Type**, Manga starts pinned and Art book sorts last unless you pin it.
 - Tap a series to expand its collection. Select a numbered spine or cover for volume details. Use the arrows to browse owned books. **+N** reveals the full list.
 - Switch between gallery and detailed cards. Adjust **Card size** to fit more books per row. In compact layouts, tap the volume number to reveal its controls.
-- Group by type, language, publisher or custom shelf. Use **Organize** to change the language, type or shelf for an edition.
+- Group by type, language, publisher, genre or custom shelf. Use **Organize** to change the language, type or shelf for an edition.
 - The compact header expands to a day or night illustration. Theme, layout and size preferences stay in your browser.
 
 ![Detailed cards with miniature book spines](docs/screenshots/cards.png)

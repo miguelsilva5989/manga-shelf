@@ -4,6 +4,7 @@ import { Modal } from "./modal";
 import { preparePhoto } from "./camera";
 import { useState, useRef, useEffect } from "react";
 import {
+  Pin,
   ShieldAlert,
   Tags,
   Sparkles,
@@ -33,6 +34,7 @@ import {
 } from "lucide-react";
 import {
   api,
+  normal,
   releaseVolume,
   vol,
   standaloneLabel,
@@ -308,12 +310,67 @@ function CardScale({
     </div>
   );
 }
-export function Collections(props: Props) {
+type GroupBy = keyof typeof groupNames;
+export type ShelfPins = Partial<Record<GroupBy, string[]>>;
+
+export function useShelfPins(initial: ShelfPins, notify: Props["notify"]) {
+  const [pins, setPins] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (saving) return;
+    const controller = new AbortController();
+    function sync() {
+      api<ShelfPins>("pins", { signal: controller.signal })
+        .then((next) => {
+          if (!controller.signal.aborted) setPins(next);
+        })
+        .catch(() => {});
+    }
+    window.addEventListener("focus", sync);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", sync);
+    };
+  }, [saving]);
+  async function save(by: GroupBy, name: string, pinned: boolean) {
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      setPins(
+        await api<ShelfPins>("pins", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ by, name: normal(name), pinned }),
+          signal: AbortSignal.timeout(10000),
+        }),
+      );
+      notify(pinned ? name + " pinned to the top" : name + " unpinned");
+    } catch {
+      setError("Couldn’t save the pin. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  return { pins, save, saving, error };
+}
+
+export function Collections({
+  pinning,
+  ...props
+}: Props & { pinning: ReturnType<typeof useShelfPins> }) {
   const [expandedSeries, setExpandedSeries] = useState<string>();
   const [size, setSize] = usePreference("shelf-size", cardSizes, "medium");
   const [by, setBy] = usePreference("groupBy", groupNames, "kind");
   const [order, setOrder] = usePreference("shelf-sort", sortNames, "title");
   const [layout, setLayout] = usePreference("shelf-layout", layouts, "gallery");
+  const pins = pinning.pins[by] ?? [];
+  function sectionRank(name: string) {
+    const pinned = pins.indexOf(normal(name));
+    if (pinned >= 0) return pinned;
+    return pins.length + (by === "kind" && name === "Art book" ? 1 : 0);
+  }
   function rank(g: Collection) {
     switch (order) {
       case "rating":
@@ -396,12 +453,28 @@ export function Collections(props: Props) {
           ))}
         </div>
       </div>
+      {pinning.error && (
+        <p className="warning" role="alert">
+          {pinning.error}
+        </p>
+      )}
       {[...sections.entries()]
-        .sort(([a], [b]) => a.localeCompare(b))
+        .sort(
+          ([a], [b]) => sectionRank(a) - sectionRank(b) || a.localeCompare(b),
+        )
         .map(([name, groups], index) => (
           <ShelfSection
             name={name}
-            key={by + name}
+            key={by + ":" + normal(name)}
+            pin={
+              by === "all"
+                ? undefined
+                : {
+                    pinned: pins.includes(normal(name)),
+                    saving: pinning.saving,
+                    change: (pinned) => pinning.save(by, name, pinned),
+                  }
+            }
             first={index === 0}
             layout={layout}
             groups={groups.sort(
@@ -421,6 +494,7 @@ export function Collections(props: Props) {
   );
 }
 function ShelfSection({
+  pin,
   dense,
   name,
   groups,
@@ -430,6 +504,7 @@ function ShelfSection({
   expandedSeries,
   setExpandedSeries,
 }: {
+  pin?: { pinned: boolean; saving: boolean; change: (pinned: boolean) => void };
   expandedSeries?: string;
   setExpandedSeries: (key?: string) => void;
   name: string;
@@ -440,6 +515,7 @@ function ShelfSection({
   actions: Props;
 }) {
   const [closed, setClosed] = useState(false);
+  const pinLabel = pin?.pinned ? "Unpin " + name : "Pin " + name + " to top";
   const count = groups.reduce((sum, g) => sum + g.items.length, 0);
   return (
     <section className={"bucket " + layout}>
@@ -452,6 +528,19 @@ function ShelfSection({
             {count === 1 ? "volume" : "volumes"}
           </span>
         </button>
+        {pin && (
+          <button
+            type="button"
+            className="group-pin"
+            aria-label={pinLabel}
+            title={pinLabel}
+            aria-pressed={pin.pinned}
+            aria-disabled={pin.saving}
+            onClick={() => pin.change(!pin.pinned)}
+          >
+            <Pin aria-hidden="true" />
+          </button>
+        )}
         <span className="shelf-rule">{first && <ShelfKitten />}</span>
       </h3>
       <div className="series-grid" hidden={closed}>

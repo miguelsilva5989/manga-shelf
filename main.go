@@ -38,7 +38,7 @@ func main() {
 	must(err)
 	defer db.Close()
 	db.SetMaxOpenConns(6)
-	_, err = db.Exec(schema + wishSchema + accountSchema + artworkSchema + marketplaceSchema + notificationSchema + valuationSchema)
+	_, err = db.Exec(schema + wishSchema + accountSchema + artworkSchema + marketplaceSchema + notificationSchema + valuationSchema + pinSchema)
 	must(err)
 	if len(os.Args) > 1 && os.Args[1] == "set-password" {
 		must(setPassword(db))
@@ -85,11 +85,12 @@ func main() {
 				}
 				var region string
 				var value valuation
-				if err := db.QueryRowContext(req.Context(), "SELECT marketplace,valuation FROM shelf_preferences WHERE singleton").Scan(&region, &value); err != nil {
+				var pins shelfPins
+				if err := db.QueryRowContext(req.Context(), "SELECT marketplace,valuation,pins FROM shelf_preferences WHERE singleton").Scan(&region, &value, &pins); err != nil {
 					return web.Fail(err)
 				}
 				return inertia.Render("Library", inertia.Props{
-					"valuation": value, "marketplace": region, "marketplaces": marketplaces,
+					"pins": pins, "valuation": value, "marketplace": region, "marketplaces": marketplaces,
 					"books": books, "providers": s.providers, "defaultProvider": s.defaultProvider,
 					"username": username, "hosted": hosted, "desktop": !hosted && req.TLS == nil,
 				})
@@ -112,6 +113,8 @@ func main() {
 	for _, method := range []string{"GET", "PUT", "DELETE"} {
 		api.HandleFunc(method+" /api/notifications", s.notifications)
 	}
+	api.HandleFunc("GET /api/pins", s.pins)
+	api.HandleFunc("PUT /api/pins", s.pins)
 	api.HandleFunc("GET /api/marketplace", s.marketplace)
 	api.HandleFunc("PUT /api/marketplace", s.marketplace)
 	api.HandleFunc("GET /api/books", s.library)

@@ -31,6 +31,7 @@ test("hosted sign-in, session revocation, password change and logout", async ({
     "isbn/9781974761586",
     "wishlist",
     "wishlist/1/cover",
+    "pins",
   ]) {
     expect((await request.get("/api/" + path)).status()).toBe(401);
   }

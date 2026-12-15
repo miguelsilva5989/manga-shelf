@@ -44,7 +44,13 @@ import {
   type Draft,
 } from "./books";
 import { Sky, Brush, Stamp, ToolArt, ShelfCat } from "./art";
-import { Collections, Classification, usePreference } from "./collection";
+import {
+  Collections,
+  Classification,
+  usePreference,
+  useShelfPins,
+  type ShelfPins,
+} from "./collection";
 import "./style.css";
 import "./collection.css";
 import "./account.css";
@@ -66,6 +72,7 @@ import { CoverStatus } from "./covers";
 import { Login, Account, ThemeSwitch } from "./account";
 
 type Props = {
+  pins: ShelfPins;
   valuation: Valuation;
   books: Book[];
   providers: Record<string, { name: string; model: string; hasKey: boolean }>;
@@ -117,6 +124,7 @@ const methods = [
 ] as const;
 const count = (n: number, s: string) => n + " " + s + (n === 1 ? "" : "s");
 function Library({
+  pins,
   valuation,
   books: initial,
   marketplace,
@@ -148,6 +156,7 @@ function Library({
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const pinning = useShelfPins(pins, setMessage);
   const [busy, setBusy] = useState("");
   const [provider, setProvider] = useState(defaultProvider);
   const [model, setModel] = useState("");
@@ -752,6 +761,7 @@ function Library({
             </div>
           ) : visible.length ? (
             <Collections
+              pinning={pinning}
               groups={visible}
               recommend={discover}
               region={region}
