@@ -1,0 +1,17 @@
+node_modules/
+public/build/
+.local/
+storage/
+.env*
+playwright-report/
+test-results/
+# Private machine deployment, data and local credentials
+/deploy/
+*.env
+*.pem
+*.key
+*.p12
+*.dump
+*.sql
+*.log
+/manga-shelf

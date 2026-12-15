@@ -1,0 +1,768 @@
+.overview-toggle {
+  position: absolute;
+  z-index: 2;
+  right: 13px;
+  top: 13px;
+  min-height: 36px;
+  width: 36px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+.overview-toggle svg {
+  width: 17px;
+}
+.overview.compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 12px;
+}
+.overview.compact .hero {
+  border-radius: 16px;
+  height: 76px;
+}
+.overview.compact .hero:before,
+.overview.compact .eyebrow,
+.overview.compact .copy > span,
+.overview.compact .arrow,
+.overview.compact small {
+  display: none;
+}
+.overview.compact h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  margin: 0;
+}
+.overview.compact .overview-toggle {
+  top: 50%;
+  right: 9px;
+  transform: translateY(-50%);
+}
+.overview.compact .landscape {
+  width: clamp(380px, 40vw, 530px);
+  height: auto;
+  inset: auto 0 auto auto;
+  top: 50%;
+  transform: translateY(-62%);
+  margin: 0;
+  mask-image: linear-gradient(to right, transparent 30%, #000 64%);
+}
+.overview.compact .hero-text {
+  padding: 0 0 0 22px;
+  position: static;
+}
+.overview.compact .stats {
+  position: static;
+  justify-content: start;
+  background: none;
+  height: auto;
+  border: 0;
+}
+.overview.compact .stats div {
+  padding: 0 18px;
+  gap: 3px;
+  width: auto;
+  justify-items: start;
+}
+.overview.compact .stats div:first-child {
+  padding-left: 0;
+}
+.overview.compact .stats strong {
+  font-size: 25px;
+}
+.overview.compact .stats span {
+  font-size: 12px;
+  gap: 4px;
+}
+.overview.compact .stats svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+.overview.compact .methods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  height: 100%;
+  gap: 10px;
+}
+.overview.compact .method {
+  padding: 6px;
+  gap: 8px;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  flex-direction: row;
+  border-radius: 15px;
+}
+.overview.compact .method .tool-art {
+  width: clamp(32px, 3vw, 44px);
+  min-width: 0;
+  flex-shrink: 0;
+}
+.overview.compact .copy strong {
+  font-size: 15px;
+  letter-spacing: -0.025em;
+}
+.overview.compact + .collection {
+  margin-top: 22px;
+}
+@media (min-width: 761px) and (max-width: 1120px) {
+  .overview.compact .method {
+    flex-direction: column;
+    gap: 3px;
+    text-align: center;
+  }
+  .overview.compact .copy strong {
+    font-size: 13px;
+  }
+  .overview.compact .stats svg {
+    display: none;
+  }
+  .overview.compact .stats div {
+    padding: 0 10px;
+  }
+  .overview.compact .hero-text {
+    padding-left: 14px;
+  }
+  .overview.compact .landscape {
+    width: 335px;
+    mask-image: linear-gradient(to right, transparent 45%, black 68%);
+  }
+}
+@media (max-width: 760px) {
+  .overview.compact {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .overview.compact .hero {
+    height: 64px;
+  }
+  .overview.compact .hero-text {
+    padding-left: 14px;
+  }
+  .overview.compact .stats div {
+    padding: 0 clamp(8px, 2.4vw, 16px);
+  }
+  .overview.compact .stats strong {
+    font-size: 21px;
+  }
+  .overview.compact .stats span {
+    font-size: 11px;
+  }
+  .overview.compact .stats svg {
+    display: none;
+  }
+  .overview.compact .landscape {
+    width: min(86vw, 410px);
+    mask-image: linear-gradient(to right, transparent 50%, black 68%);
+  }
+  .overview.compact .method {
+    min-height: 50px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+  .overview.compact .method .tool-art {
+    width: 28px;
+  }
+  .overview.compact .copy strong {
+    font-size: 13px;
+  }
+  .overview.compact .methods {
+    gap: 7px;
+  }
+  .overview.compact + .collection {
+    margin-top: 18px;
+  }
+}
+@media (max-width: 505px) {
+  .overview.compact .method {
+    flex-direction: column;
+    gap: 4px;
+    padding: 7px 2px;
+    text-align: center;
+  }
+  .overview.compact .copy strong {
+    font-size: clamp(11px, 3.2vw, 13px);
+  }
+  .overview.compact .overview-toggle {
+    width: 32px;
+    min-height: 32px;
+    right: 6px;
+  }
+}
+@media (max-width: 355px) {
+  .overview.compact .hero-text {
+    padding-left: 10px;
+  }
+  .overview.compact .stats div {
+    padding: 0 6px;
+  }
+  .overview.compact .landscape {
+    right: -10px;
+  }
+}
+.choices,
+.icon-strip,
+.cover-scale {
+  display: flex;
+  align-items: center;
+}
+.choices {
+  gap: 9px;
+}
+.choice-caption,
+.cover-scale > span {
+  font-size: 13px;
+  color: var(--soft);
+  font-weight: 550;
+}
+.choice-caption b {
+  display: none;
+}
+.icon-strip {
+  gap: 2px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 3px;
+}
+.icon-strip button,
+.cover-scale button {
+  border: 0;
+  min-height: 34px;
+  min-width: 36px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 13px;
+  gap: 6px;
+  color: var(--soft);
+}
+.icon-strip button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--hover);
+}
+.icon-strip button[aria-pressed="false"] span {
+  display: none;
+}
+.sorting .cover-scale {
+  margin-left: auto;
+  gap: 2px;
+}
+.cover-scale button {
+  background: transparent;
+  min-width: 30px;
+  padding: 5px;
+}
+.cover-scale button:hover {
+  background: var(--hover);
+}
+.cover-scale input {
+  appearance: auto;
+  accent-color: var(--accent);
+  height: 34px;
+  width: 92px;
+  cursor: pointer;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+.sorting .layout-options {
+  margin-left: 0;
+}
+@media (max-width: 1120px) {
+  .choices {
+    flex-direction: column;
+    gap: 4px;
+    align-items: start;
+  }
+  .choice-caption b {
+    display: inline;
+    color: var(--ink);
+    margin-left: 3px;
+    font-weight: 650;
+  }
+  .icon-strip button span,
+  .cover-scale > span {
+    display: none;
+  }
+  .sorting {
+    align-items: flex-end;
+  }
+  .cover-scale {
+    height: 42px;
+  }
+}
+@media (max-width: 760px) {
+  .sorting {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    gap: 4px 8px;
+  }
+  .sorting .cover-scale {
+    margin-left: 0;
+  }
+  .sorting .layout-options {
+    justify-self: end;
+  }
+  .cover-scale > span {
+    display: inline;
+  }
+  .cover-scale input {
+    width: 75px;
+  }
+  .icon-strip button {
+    min-width: clamp(29px, 8.2vw, 38px);
+    padding: 4px;
+  }
+  .icon-strip {
+    gap: 0;
+    padding: 2px;
+  }
+  .choice-caption {
+    font-size: 12px;
+  }
+  .choices:nth-child(2) {
+    justify-self: end;
+  }
+  .sorting + .bucket {
+    margin-top: 3px;
+  }
+}
+.shelf-contents {
+  --gallery-min: 158px;
+  --card-min: 350px;
+  --card-gap: 18px;
+  --card-inset: 18px;
+  --card-space: 17px;
+  --card-font: 20px;
+  --card-radius: 20px;
+  --wall-cover: 112px;
+  --card-cover: 110px;
+  --wall-min: 145px;
+  --book-gap: 20px;
+}
+.shelf-contents[data-size="medium"] {
+  --gallery-min: 124px;
+  --card-min: 278px;
+  --card-gap: 12px;
+  --card-inset: 12px;
+  --card-space: 13px;
+  --card-font: 17px;
+  --card-radius: 16px;
+  --wall-cover: 88px;
+  --wall-min: 118px;
+  --card-cover: 88px;
+  --book-gap: 16px;
+}
+.shelf-contents[data-size="small"] {
+  --gallery-min: 98px;
+  --card-min: 220px;
+  --card-gap: 10px;
+  --card-inset: 10px;
+  --card-space: 10px;
+  --card-font: 15px;
+  --card-radius: 13px;
+  --wall-cover: 70px;
+  --card-cover: 70px;
+  --wall-min: 80px;
+  --book-gap: 12px;
+}
+.shelf-contents[data-size="tiny"] {
+  --gallery-min: 74px;
+  --card-min: 182px;
+  --card-gap: 8px;
+  --card-inset: 8px;
+  --card-space: 8px;
+  --card-font: 14px;
+  --card-radius: 11px;
+  --wall-cover: 51px;
+  --card-cover: 52px;
+  --wall-min: 62px;
+  --book-gap: 10px;
+}
+.shelf-contents .details .series-grid {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--card-min), 100%), 1fr)
+  );
+  gap: var(--card-gap);
+}
+.details .collection-card:not(.expanded),
+.details .collection-card:not(.expanded) .series {
+  border-radius: var(--card-radius);
+}
+.shelf-contents .details .collection-card:not(.expanded) .series {
+  padding: var(--card-inset);
+  gap: var(--card-space);
+}
+.details .collection-card:not(.expanded) .book-name {
+  font-size: var(--card-font);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.details .collection-card:not(.expanded) .fold {
+  right: var(--card-inset);
+  top: var(--card-inset);
+}
+.shelf-contents:not([data-size="large"])
+  .details
+  .collection-card:not(.expanded)
+  .series-info {
+  gap: 3px;
+}
+.shelf-contents:not([data-size="large"])
+  .details
+  .collection-card:not(.expanded)
+  :is(.imprint, .complete, .estimated, .missing) {
+  font-size: 12px;
+  max-width: 100%;
+  margin: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.shelf-contents[data-size="medium"]
+  .details
+  .collection-card:not(.expanded)
+  .bindings {
+  margin-top: 2px;
+  gap: 1px;
+}
+.shelf-contents[data-size="medium"]
+  .details
+  .collection-card:not(.expanded)
+  .binding {
+  font-size: 10px;
+}
+.shelf-contents:is([data-size="small"], [data-size="tiny"])
+  .details
+  .collection-card:not(.expanded)
+  :is(.fold, .imprint-name, .shelf-tag) {
+  display: none;
+}
+.shelf-contents:is([data-size="small"], [data-size="tiny"])
+  .details
+  .collection-card:not(.expanded)
+  :is(.book-name, .tags) {
+  max-width: 100%;
+}
+.shelf-contents:is([data-size="small"], [data-size="tiny"])
+  .details
+  .collection-card:not(.expanded)
+  .tags {
+  order: -1;
+}
+.shelf-contents:is([data-size="small"], [data-size="tiny"])
+  .details
+  .collection-card:not(.expanded)
+  .tags
+  span {
+  font-size: 11px;
+  background: none;
+  padding: 0;
+}
+.shelf-contents[data-size="tiny"]
+  .details
+  .collection-card:not(.expanded)
+  .tags {
+  display: none;
+}
+.shelf-contents:is([data-size="small"], [data-size="tiny"])
+  .series
+  .plain-cover {
+  font-size: 11px;
+  padding: 5px;
+}
+.shelf-contents:is([data-size="small"], [data-size="tiny"]) .series-body {
+  padding: 12px;
+}
+.shelf-contents:is([data-size="small"], [data-size="tiny"]) .book-wall {
+  gap: 10px 8px;
+  margin-block: 12px;
+}
+@media (max-width: 430px) {
+  .shelf-contents[data-size="tiny"] {
+    --card-min: 140px;
+    --card-cover: 42px;
+    --card-inset: 6px;
+    --card-space: 6px;
+    --card-font: 13px;
+  }
+}
+.shelf-contents .gallery .series-grid {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--gallery-min), 100%), 1fr)
+  );
+  gap: var(--book-gap);
+}
+.shelf-contents .collection-card .series {
+  grid-template-columns: var(--card-cover) minmax(0, 1fr);
+}
+.shelf-contents .book-wall {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--wall-min), 100%), 1fr)
+  );
+  gap: 16px min(12px, var(--book-gap));
+}
+.shelf-contents .owned-book .jacket {
+  width: min(100%, var(--wall-cover));
+}
+.shelf-contents:is([data-size="tiny"], [data-size="small"])
+  .collection-card
+  .series {
+  gap: 10px;
+  padding: 12px;
+}
+.shelf-contents:is([data-size="tiny"], [data-size="small"])
+  .gallery
+  .collection-card:not(.expanded)
+  .series {
+  padding: 0;
+  gap: 8px;
+}
+.shelf-contents:is([data-size="tiny"], [data-size="small"])
+  .gallery
+  .collection-card:not(.expanded)
+  .book-name {
+  font-size: 14px;
+}
+.shelf-contents:is([data-size="tiny"], [data-size="small"])
+  .gallery
+  .collection-card:not(.expanded)
+  .plain-cover {
+  font-size: 13px;
+  padding: 9px 5px;
+}
+.shelf-contents[data-size="tiny"]
+  .gallery
+  .collection-card:not(.expanded)
+  .book-name {
+  font-size: 13px;
+}
+.shelf-contents[data-size="tiny"]
+  .gallery
+  .collection-card:not(.expanded)
+  .tags {
+  display: grid;
+  font-size: 11px;
+}
+.shelf-contents[data-size="tiny"] .gallery .gallery-count:before {
+  display: none;
+}
+.shelf-contents:is([data-size="tiny"], [data-size="small"]) .owned-book {
+  gap: 4px;
+}
+.owned-book .volume-toggle {
+  padding: 0;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  background: none;
+  border: 0;
+  white-space: normal;
+  width: 100%;
+  font-size: 12px;
+}
+.volume-toggle span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.volume-toggle span svg {
+  width: 13px;
+}
+.volume-focus .volume-toggle > span:last-child svg {
+  transform: rotate(180deg);
+}
+.book-wall .owned-book.volume-focus {
+  grid-column: 1/-1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: var(--quiet);
+  padding: 10px;
+  border-radius: 12px;
+}
+.owned-book.volume-focus .volume-toggle {
+  width: 80px;
+}
+@media (min-width: 950px) {
+  .shelf-contents:is([data-size="tiny"], [data-size="small"])
+    .inventory.compact
+    .book-wall {
+    display: grid;
+    width: min(48%, 285px);
+  }
+  .shelf-contents:is([data-size="tiny"], [data-size="small"])
+    .inventory.compact
+    .owned-book {
+    width: auto;
+  }
+}
+@media (max-width: 540px) {
+  .shelf-contents[data-size="large"] .gallery .series-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shelf-contents[data-size="medium"] .gallery .series-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  .shelf-contents[data-size="small"] .gallery .series-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px 9px;
+  }
+  .shelf-contents[data-size="tiny"] .gallery .series-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px 8px;
+  }
+  .shelf-contents:is([data-size="tiny"], [data-size="small"])
+    .gallery
+    .collection-card:not(.expanded)
+    .tags {
+    display: grid;
+    font-size: 11px;
+  }
+  .shelf-contents:is([data-size="tiny"], [data-size="small"])
+    .gallery
+    .gallery-count:before {
+    display: none;
+  }
+  .shelf-contents:not([data-size="large"])
+    .gallery
+    .collection-card:not(.expanded)
+    .book-name {
+    font-size: 14px;
+  }
+  .shelf-contents[data-size="tiny"]
+    .gallery
+    .collection-card:not(.expanded)
+    .book-name {
+    font-size: 12px;
+  }
+  .shelf-contents[data-size="tiny"]
+    .gallery
+    .collection-card:not(.expanded)
+    .tags
+    span:first-child {
+    display: none;
+  }
+  .shelf-contents[data-size="tiny"]
+    .gallery
+    .collection-card:not(.expanded)
+    .jacket {
+    border-radius: 3px 6px 6px 3px;
+  }
+}
+.overview.compact .hero {
+  align-items: center;
+}
+.review-bottom {
+  flex-wrap: wrap;
+  row-gap: 7px;
+}
+.required-hint {
+  width: 100%;
+  font-size: 14px;
+  color: var(--soft);
+  text-align: center;
+}
+.draft input[aria-invalid="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.toast {
+  max-width: 94vw;
+  white-space: normal;
+  z-index: 5;
+}
+.previous {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.previous p {
+  margin: 0 0 10px;
+}
+.previous strong {
+  color: var(--ink);
+}
+.previous button {
+  white-space: normal;
+  max-width: 100%;
+}
+.isbn-input {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.isbn-input input {
+  flex: 1;
+  min-width: 0;
+}
+.isbn-input button {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding-inline: 10px;
+}
+.field small {
+  font-weight: 500;
+  color: var(--soft);
+}
+@media (max-width: 365px) {
+  .isbn-input button svg {
+    display: none;
+  }
+}
+.overview:not(.compact) .overview-toggle {
+  width: auto;
+  padding: 0 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  gap: 6px;
+  background: var(--surface);
+}
+@media (max-width: 370px) {
+  .cover-scale > span {
+    display: none;
+  }
+  .choice-caption {
+    white-space: normal;
+  }
+}
+.shelf-contents:is([data-size="small"], [data-size="tiny"])
+  .details
+  .collection-card:not(.expanded)
+  .bindings {
+  margin: 2px 0 0;
+  gap: 2px;
+}
+.shelf-contents:is([data-size="small"], [data-size="tiny"])
+  .details
+  .collection-card:not(.expanded)
+  .bindings
+  :is(.spine, .more-spines) {
+  min-height: 24px;
+}
+.shelf-contents:is([data-size="small"], [data-size="tiny"])
+  .details
+  .collection-card:not(.expanded)
+  .binding
+  :is(svg, .space-mark) {
+  display: none;
+}

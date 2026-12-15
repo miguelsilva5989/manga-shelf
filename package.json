@@ -1,0 +1,27 @@
+{
+  "name": "manga-shelf",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run build && mkdir -p -m 700 .local && go build -o .local/manga-shelf . && ./run.sh",
+    "build": "tsc --noEmit && bun build src/app.tsx --outdir public/build --production --external '/*.webp' --target browser --define 'process.env.NODE_ENV=\"production\"' && cp node_modules/zxing-wasm/dist/reader/zxing_reader.wasm public/build/",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@inertiajs/react": "^3.11.0",
+    "lucide-react": "^1.91.0",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zxing-wasm": "^3.1.9"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.0.2"
+  }
+}

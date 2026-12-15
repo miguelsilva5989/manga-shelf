@@ -1,0 +1,228 @@
+export const languages: Record<string, string> = {
+  en: "English",
+  es: "Spanish",
+  ja: "Japanese",
+  fr: "French",
+  de: "German",
+  it: "Italian",
+  pt: "Portuguese",
+  ca: "Catalan",
+  ko: "Korean",
+  zh: "Chinese",
+  nl: "Dutch",
+  pl: "Polish",
+  ru: "Russian",
+};
+export const kinds = [
+  "Manga",
+  "Manhwa",
+  "Manhua",
+  "Light novel",
+  "Comic",
+  "Other",
+];
+export type Release = {
+  number: number;
+  date: string;
+  published?: boolean;
+  isbn: string;
+  url: string;
+  cover?: string;
+};
+export type Report = {
+  source: string;
+  url: string;
+  checked: string;
+  partial: boolean;
+  releases: Release[];
+};
+export type Book = {
+  language?: string;
+  kind?: string;
+  label?: string;
+  report?: Report;
+  cover?: number;
+  artwork?: boolean;
+  inferred?: string;
+  id?: number;
+  title: string;
+  volume: string;
+  edition: string;
+  isbn: string;
+  uncertain?: boolean;
+};
+export type Draft = Book & { selected: boolean; matched?: boolean };
+export const blank = (): Book => ({
+  title: "",
+  volume: "",
+  edition: "",
+  isbn: "",
+});
+export const normal = (s: string) =>
+  s.trim().replace(/\s+/g, " ").toLowerCase();
+export const vol = (s: string) => normal(s).replace(/^0+(?=\d+$)/, "");
+export const series = (b: Book) =>
+  JSON.stringify([
+    normal(b.title),
+    normal(b.inferred || b.edition),
+    b.language || "",
+    b.kind || "Manga",
+  ]);
+export function matches(a: Book, b: Book) {
+  return (
+    !!(a.isbn && a.isbn === b.isbn) ||
+    (vol(a.volume) === vol(b.volume) && series(a) === series(b))
+  );
+}
+export function possible(a: Book, b: Book) {
+  return (
+    vol(a.volume) === vol(b.volume) &&
+    normal(a.title) === normal(b.title) &&
+    !matches(a, b)
+  );
+}
+export function group(books: Book[]) {
+  const all = new Map<string, Book[]>();
+  books.forEach((b) => {
+    const key = series(b);
+    if (!all.has(key)) all.set(key, []);
+    all.get(key)!.push(b);
+  });
+  return Array.from(all.values()).map((items) => {
+    items.sort((a, b) =>
+      a.volume.localeCompare(b.volume, undefined, { numeric: true }),
+    );
+    const numbers = new Set(
+      items
+        .map((i) => Number(i.volume))
+        .filter((n) => Number.isInteger(n) && n > 0 && n <= 2500),
+    );
+    const gaps: number[] = [];
+    for (let n = 1; n < Math.max(0, ...numbers); n++)
+      if (!numbers.has(n)) gaps.push(n);
+    const saved = items.find((b) => b.report)?.report;
+    // A changed ISBN can identify a different print run. Require a fresh check.
+    const report =
+      saved &&
+      !items.some(
+        (b) =>
+          b.isbn &&
+          saved.releases.some(
+            (v) => v.number === Number(b.volume) && v.isbn && v.isbn !== b.isbn,
+          ),
+      )
+        ? saved
+        : undefined;
+    const released =
+      report?.releases.filter(
+        (v) => v.published || (v.date && v.date <= report.checked),
+      ) ?? [];
+    const upcoming =
+      report?.releases.filter((v) => !v.published && v.date > report.checked) ??
+      [];
+    const missing = released.filter((v) => !numbers.has(v.number));
+    const possibleGaps = gaps.filter(
+      (n) => !report?.releases.some((v) => v.number === n),
+    );
+    return {
+      items,
+      gaps,
+      possibleGaps,
+      missing,
+      released,
+      upcoming,
+      report,
+      first: items[0],
+    };
+  });
+}
+export async function api<T>(
+  url: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const res = await fetch("/api/" + url, {
+    ...options,
+    headers: { "X-Shelf": "1", ...options.headers },
+  });
+  if (res.status === 401 && url !== "login") window.location.replace("/");
+  const body = await res.json().catch(() => null);
+  if (!res.ok || body === null)
+    throw new Error(
+      body?.error || "Could not reach Manga Shelf. Check your connection.",
+    );
+  return body;
+}
+export function validCode(code: string) {
+  return (
+    /^97[89]\d{10}$/.test(code) &&
+    [...code].reduce((sum, d, i) => sum + Number(d) * (i % 2 ? 3 : 1), 0) %
+      10 ===
+      0
+  );
+}
+
+export type Collection = ReturnType<typeof group>[number];
+export function ranges(numbers: number[]) {
+  const parts: string[] = [];
+  for (let i = 0; i < numbers.length; i++) {
+    const start = numbers[i];
+    while (numbers[i + 1] === numbers[i] + 1) i++;
+    parts.push(start === numbers[i] ? String(start) : start + "–" + numbers[i]);
+  }
+  return parts.join(", ");
+}
+
+// Match against this library during review, before duplicate detection. Leave
+// ambiguous labels and translated editions for the owner to resolve.
+const catalogName = (s: string) =>
+  normal(s)
+    .replaceAll("×", "x")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+const vizNames = new Set([
+  "viz",
+  "vizmedia",
+  "vizmediallc",
+  "shonensunday",
+  "shonenjump",
+  "vizsignature",
+  "shojobeat",
+]);
+export function matchScan(scan: Book, library: Collection[]): Book {
+  const title = catalogName(scan.title);
+  if (!scan.isbn && (!title || !scan.language)) return scan;
+  const matches = library.filter(({ first, report }) => {
+    if (
+      (scan.kind || "Manga") !== (first.kind || "Manga") ||
+      (scan.language && scan.language !== first.language)
+    )
+      return false;
+    const entry = report?.releases.find(
+      (v) => String(v.number) === vol(scan.volume),
+    );
+    if (scan.isbn && entry?.isbn) return scan.isbn === entry.isbn;
+    if (!scan.language) return false;
+    const publisher = catalogName(scan.edition);
+    const existing = catalogName(first.inferred || first.edition);
+    const imprint =
+      vizNames.has(publisher) &&
+      vizNames.has(existing) &&
+      (publisher.startsWith("viz") || existing.startsWith("viz"));
+    if (publisher !== existing && !imprint) return false;
+    if (title === catalogName(first.title)) return true;
+    return (
+      !!entry &&
+      !!publisher &&
+      first.title.includes(":") &&
+      title === catalogName(first.title.split(":")[0]) &&
+      title.length >= 5
+    );
+  });
+  if (matches.length !== 1) return scan;
+  const { first } = matches[0];
+  return {
+    ...scan,
+    title: first.title,
+    edition: first.inferred || first.edition,
+    language: first.language,
+  };
+}

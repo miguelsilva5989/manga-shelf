@@ -1,0 +1,85 @@
+import { test, expect } from "@playwright/test";
+
+// Only the isolated, loopback-only hosted fixture uses these credentials.
+test.skip(
+  process.env.SHELF_ACCOUNT_TEST !== "1",
+  "Needs the isolated hosted test database",
+);
+test.use({ baseURL: "http://localhost:7499" });
+test("hosted sign-in, session revocation, password change and logout", async ({
+  page,
+  playwright,
+}) => {
+  const password = "local-fixture-sign-in",
+    updated = "local-fixture-new-password";
+  const second = await playwright.request.newContext({
+    baseURL: "http://localhost:7499",
+    extraHTTPHeaders: { "X-Shelf": "1" },
+  });
+  const signIn = (p: string) =>
+    second.post("http://localhost:7499/api/login", {
+      data: { username: "test", password: p },
+    });
+  const request = page.context().request;
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: /Welcome back/ }),
+  ).toBeVisible();
+  for (const path of ["books", "books/1/cover", "isbn/9781974761586"]) {
+    expect((await request.get("/api/" + path)).status()).toBe(401);
+  }
+  expect(
+    (await request.post("/api/scan", { headers: { "X-Shelf": "1" } })).status(),
+  ).toBe(401);
+  expect(
+    (
+      await request.post("/api/login", { data: { username: "test", password } })
+    ).status(),
+  ).toBe(403);
+  await page.getByLabel("Username").fill("test");
+  await page.getByLabel("Password", { exact: true }).fill("incorrect");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toContainText("Incorrect");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByLabel("Account", { exact: true })).toBeVisible();
+  expect((await signIn(password)).status()).toBe(200);
+  expect((await second.get("http://localhost:7499/api/books")).status()).toBe(
+    200,
+  );
+  const cookie = (await page.context().cookies()).find(
+    (c) => c.name === "__Host-manga-session",
+  );
+  expect(cookie).toMatchObject({
+    httpOnly: true,
+    secure: true,
+    sameSite: "Lax",
+  });
+  await page.getByLabel("Account", { exact: true }).click();
+  await page.getByLabel("Current password", { exact: true }).fill("wrong");
+  await page.getByLabel("New password", { exact: true }).fill(updated);
+  await page.getByLabel("Confirm new password", { exact: true }).fill(updated);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByRole("alert")).toContainText("incorrect");
+  await page.getByLabel("Current password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("Password changed")).toBeVisible();
+  expect((await second.get("http://localhost:7499/api/books")).status()).toBe(
+    401,
+  );
+  expect((await signIn(password)).status()).toBe(401);
+  expect((await request.get("/api/books")).status()).toBe(200);
+  await page.getByLabel("Account", { exact: true }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  expect((await request.get("/api/books")).status()).toBe(401);
+  expect((await signIn(updated)).status()).toBe(200);
+  expect(
+    (
+      await second.post("http://localhost:7499/api/password", {
+        data: { password: updated, newPassword: password },
+      })
+    ).status(),
+  ).toBe(200);
+  await second.dispose();
+});

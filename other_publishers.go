@@ -1,0 +1,180 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"html"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const prh = "https://www.penguinrandomhouse.com"
+const yen = "https://yenpress.com"
+const distributor = "Penguin Random House"
+
+var yenDate = regexp.MustCompile(`Release Date</span>\s*<p class="info">([^<]+)</p>`)
+var yenCover = regexp.MustCompile(`src="(https://images\.yenpress\.com/imgs/[0-9]{13}\.jpg[^"]*)" alt="series cover"`)
+var prhBook = regexp.MustCompile(`(?s)<div class="book" [^>]*ttl="([^"]+)" data-isbn="([0-9]{13})" data-format="Paperback"[^>]*>\s*<div class="img">\s*<a href="(/books/\d+/[a-z0-9-]+/)"`)
+var paperback = regexp.MustCompile(`/([0-9]{13})/","bookFormat":"https://schema.org/Paperback","datePublished":"([0-9-]+)"`)
+
+func paperbackProduct(page string, entry Release) (Release, bool) {
+	for _, m := range paperback.FindAllStringSubmatch(strings.ReplaceAll(page, `\/`, "/"), -1) {
+		if entry.ISBN != "" && entry.ISBN != m[1] {
+			continue
+		}
+		_, err := time.Parse(time.DateOnly, m[2])
+		if err != nil || !validISBN(m[1]) {
+			continue
+		}
+		entry.ISBN = m[1]
+		entry.Date = m[2]
+		entry.Cover = "https://images.penguinrandomhouse.com/cover/700jpg/" + entry.ISBN
+		return entry, true
+	}
+	return entry, false
+}
+func yenProduct(page string, entry Release) (Release, bool) {
+	d, err := time.Parse("Jan 2, 2006", capture(yenDate, page))
+	if err != nil || !validISBN(entry.ISBN) || !strings.Contains(page, `class="info">`+entry.ISBN+`</p>`) {
+		return entry, false
+	}
+	entry.Date = d.Format(time.DateOnly)
+	entry.Cover = html.UnescapeString(capture(yenCover, page))
+	return entry, true
+}
+func yenEntries(title, page string) []Release {
+	links := regexp.MustCompile(`href="(/titles/([0-9]{13})-` + regexp.QuoteMeta(title) + `-vol-(\d+))"`)
+	seen := map[int]bool{}
+	var entries []Release
+	for _, m := range links.FindAllStringSubmatch(page, -1) {
+		n, _ := strconv.Atoi(m[3])
+		if n > 0 && !seen[n] {
+			entries = append(entries, Release{Number: n, ISBN: m[2], URL: yen + m[1]})
+			seen[n] = true
+		}
+	}
+	return entries
+}
+func prhEntries(title, page string) []Release {
+	result := []Release{}
+	for _, m := range prhBook.FindAllStringSubmatch(page, -1) {
+		parts := coverSuffix.FindStringSubmatch(html.UnescapeString(m[1]))
+		if parts == nil || slug(parts[1]) != title {
+			continue
+		}
+		n, _ := strconv.Atoi(parts[2])
+		result = append(result, Release{Number: n, ISBN: m[2], URL: prh + m[3]})
+	}
+	return result
+}
+
+// PRH uses opaque series IDs. Its series pages show only a selection of older
+// volumes, so supplement those pages with the individual print listings.
+func distributedBooks(ctx context.Context, title, edition string) (string, []Release) {
+	var address string
+	var entries []Release
+	switch title {
+	case "hellsing-deluxe", "hellsing-deluxe-edition":
+		if edition != "" && !strings.HasPrefix(edition, "dark-horse") {
+			return "", nil
+		}
+		entries = hellsingDeluxe()
+		return entries[0].URL, entries
+	case "my-dress-up-darling":
+		if edition != "" && !strings.HasPrefix(edition, "square-enix") && edition != "seinen-manga" {
+			return "", nil
+		}
+		address = prh + "/series/FYG/my-dress-up-darling/"
+	case "shikimori-s-not-just-a-cutie", "shikimoris-not-just-a-cutie":
+		if edition != "" && !strings.HasPrefix(edition, "kodansha") {
+			return "", nil
+		}
+		address = prh + "/series/SN5/shikimoris-not-just-a-cutie/"
+		title = "shikimori-s-not-just-a-cutie"
+		for n, id := range map[int]int{1: 659536, 2: 659541, 3: 668273, 4: 668274} {
+			entries = append(entries, Release{Number: n, URL: fmt.Sprintf("%s/books/%d/shikimoris-not-just-a-cutie-%d-by-keigo-maki/", prh, id, n)})
+		}
+		// This print listing is missing from the distributor's series page.
+		entries = append(entries, Release{Number: 9, ISBN: "9781646514359", Date: "2022-04-05", URL: "https://kodansha.us/series/shikimoris-not-just-a-cutie/volume-9/", Cover: "https://images.penguinrandomhouse.com/cover/700jpg/9781646514359"})
+	case "elfen-lied", "elfen-lied-omnibus":
+		if edition != "" && !strings.HasPrefix(edition, "dark-horse") {
+			return "", nil
+		}
+		for i, id := range []int{606567, 610670, 622170, 635067} {
+			entries = append(entries, Release{Number: i + 1, URL: fmt.Sprintf("%s/books/%d/elfen-lied-omnibus-volume-%d-by-written-and-illustrated-by-lynn-okamoto/", prh, id, i+1)})
+		}
+		return entries[0].URL, entries
+	default:
+		return "", nil
+	}
+	list := prhEntries(title, publisherPage(ctx, address))
+	if len(list) == 0 {
+		return "", nil
+	}
+	seen := map[int]bool{}
+	for _, v := range list {
+		seen[v.Number] = true
+	}
+	for _, v := range entries {
+		if !seen[v.Number] {
+			list = append(list, v)
+		}
+	}
+	return address, list
+}
+
+// The completed Deluxe hardcovers use different numbering from the paperbacks.
+func hellsingDeluxe() []Release {
+	entries := []Release{
+		{Number: 1, Date: "2020-07-14", ISBN: "9781506715537"},
+		{Number: 2, Date: "2020-11-24", ISBN: "9781506720012"},
+		{Number: 3, Date: "2021-06-15", ISBN: "9781506720029"},
+	}
+	for i := range entries {
+		entries[i].URL = "https://prhcomics.com/book/?isbn=" + entries[i].ISBN
+		entries[i].Cover = "https://images.penguinrandomhouse.com/cover/700jpg/" + entries[i].ISBN
+	}
+	return entries
+}
+
+const ivrea = "https://www.editorialivrea.com/ESP/"
+
+var ivreaTags = regexp.MustCompile(`<[^>]*>`)
+var ivreaSpain = regexp.MustCompile(`(?i)ESTADO EN ESPAÑA:[^:]{0,240}?([0-9]+) TOMOS? PUBLICADOS?`)
+var ivreaImages = regexp.MustCompile(`href="(https://www\.editorialivrea\.com/ESP/storage/[a-zA-Z0-9_/-]+/([a-zA-Z0-9_-]+)\.jpg)"`)
+
+// Only the Spanish publication count confirms availability. The gallery can
+// also contain preorders. Ivrea does not supply individual dates or ISBNs.
+func ivreaSeries(address, title, page, today string, owned map[int]string) *Report {
+	count, err := strconv.Atoi(capture(ivreaSpain, html.UnescapeString(ivreaTags.ReplaceAllString(page, " "))))
+	if err != nil || count <= 0 || count > 2500 {
+		return nil
+	}
+	matched := false
+	for n := range owned {
+		if n >= 1 && n <= count {
+			matched = true
+			break
+		}
+	}
+	if !matched {
+		return nil
+	}
+	r := &Report{Source: "Ivrea España", URL: address, Checked: today}
+	for i := 1; i <= count; i++ {
+		r.Releases = append(r.Releases, Release{Number: i, URL: address, Published: true})
+	}
+	for _, m := range ivreaImages.FindAllStringSubmatch(page, -1) {
+		file := strings.ReplaceAll(strings.ToLower(m[2]), "-", "")
+		if !strings.HasPrefix(file, title) {
+			continue
+		}
+		n, err := strconv.Atoi(strings.TrimPrefix(file, title))
+		if err == nil && n > 0 && n <= count {
+			r.Releases[n-1].Cover = m[1]
+		}
+	}
+	return r
+}
