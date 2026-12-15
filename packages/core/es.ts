@@ -177,6 +177,15 @@ export default {
   "Read more": "Leer más",
   "Show less": "Ver menos",
   "Description unavailable.": "Sinopsis no disponible.",
+  "Searching the catalog…": "Buscando en el catálogo…",
+  "On your shelf": "En tu estantería",
+  Catalog: "Catálogo",
+  "Title only · Check language and edition":
+    "Solo título · Comprueba el idioma y la edición",
+  "No online matches. Keep typing or fill in the details.":
+    "Sin resultados en línea. Sigue escribiendo o completa los datos.",
+  "Couldn’t reach the catalog. You can still enter the details.":
+    "No se pudo acceder al catálogo. Puedes rellenar los datos a mano.",
   "Try again": "Reintentar",
   Description: "Sinopsis",
   "Physical location": "Ubicación física",

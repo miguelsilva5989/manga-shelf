@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"app/internal/library"
@@ -75,25 +76,42 @@ func PrintChoices(title, lang string) []PrintChoice {
 	return choices
 }
 
-func suggestions(result jacketResult, title, lang string) []Book {
-	books := []Book{}
-	seen := map[string]bool{}
-	add := func(b Book) {
-		name := strings.ToLower(strings.Join(words.FindAllString(b.Title, -1), " "))
-		key := name + "|" + b.Kind
-		if len(books) >= 6 || seen[key] || !strings.Contains(name, title) || !b.Normalize() {
+func addSuggestion(books *[]Book, title string, b Book) {
+	if len(*books) >= 6 || !b.Normalize() {
+		return
+	}
+	name := SearchTitle(b.Title)
+	if !strings.Contains(name, title) {
+		return
+	}
+	for _, prev := range *books {
+		if prev.Kind == b.Kind && SearchTitle(prev.Title) == name {
 			return
 		}
-		seen[key] = true
-		books = append(books, b)
 	}
+	*books = append(*books, b)
+}
+
+func suggestions(result jacketResult, title, lang string, publisherTitles ...string) []Book {
+	books := []Book{}
+	add := func(b Book) { addSuggestion(&books, title, b) }
 	// These editions can be absent or indexed as novels in general-purpose catalogs.
 	if lang == "en" {
 		for _, name := range []string{"Look Back", "Goodbye, Eri"} {
 			add(Book{Title: name, Edition: "VIZ", Language: "en", Kind: "Manga", Standalone: true})
 		}
+		add(Book{Title: "Demon Slayer: Kimetsu no Yaiba", Edition: "VIZ", Language: "en", Kind: "Manga"})
 		add(mysterySeries)
 		add(Book{Title: "Solo Leveling", Edition: "Ize Press", Language: "en", Kind: "Manhwa"})
+		// Prefer a title prefix over a mention in a spin-off.
+		for _, prefix := range []bool{true, false} {
+			for _, name := range publisherTitles {
+				key := SearchTitle(name)
+				if strings.HasPrefix(key, title) == prefix && strings.Contains(key, title) {
+					add(Book{Title: name, Edition: "VIZ", Language: "en", Kind: "Manga"})
+				}
+			}
+		}
 	}
 	for _, d := range result.Docs {
 		for _, e := range d.Editions.Docs {
@@ -130,21 +148,40 @@ func SearchTitle(title string) string {
 }
 
 func Search(ctx context.Context, title, lang string) ([]Book, bool) {
-	// Search exact titles across the whole catalog. Limit broad prefix matches
-	// to relevant subjects and publishers so unrelated results don't bury manga.
-	const filter = `(subject:manga OR subject:manhwa OR subject:fiction OR publisher:(viz OR kodansha OR yen OR "square enix" OR "seven seas" OR "dark horse" OR "ize press" OR ivrea OR norma))`
-	terms := strings.ReplaceAll(title, " ", " AND ")
-	// Avoid an expensive single-letter wildcard at the end of multiword titles.
-	last := title[strings.LastIndex(title, " ")+1:]
-	if utf8.RuneCountInString(last) < 2 {
-		terms = strings.TrimSuffix(terms, " AND "+last)
-	} else {
-		terms += "*"
+	// Keep a single deadline across the publisher index and general catalog.
+	ctx, cancel := context.WithTimeout(ctx, 8500*time.Millisecond)
+	defer cancel()
+	var names []string
+	if lang == "en" {
+		names = englishSeries.load(ctx)
 	}
-	query := fmt.Sprintf("(title:%q OR (title:(%s) AND %s)) AND language:%s", title, terms, filter, library.Languages[lang])
-	params := url.Values{"q": {query}, "lang": {lang}, "fields": {"key,title,subject,editions,editions.title,editions.language,editions.publisher"}, "limit": {"30"}}
+	local := suggestions(jacketResult{}, title, lang, names...)
+	for _, b := range local {
+		key := SearchTitle(b.Title)
+		if b.Edition == "VIZ" && (key == title || (utf8.RuneCountInString(title) >= 5 && strings.HasPrefix(key, title))) {
+			return local, true
+		}
+	}
+
+	// Combining wildcards with broad subject and publisher filters can make
+	// even an exact title take several seconds. Try complete words first.
+	params := url.Values{"lang": {lang}, "fields": {"key,title,subject,editions,editions.title,editions.language,editions.publisher"}, "limit": {"10"}}
+	params.Set("q", fmt.Sprintf("title:(%s) AND language:%s", title, library.Languages[lang]))
 	var result jacketResult
 	ok := catalog(ctx, "https://openlibrary.org/search.json?"+params.Encode(), &result)
-	books := suggestions(result, title, lang)
-	return books, ok
+	if ok {
+		local = suggestions(result, title, lang, names...)
+	}
+	if len(local) > 0 || ctx.Err() != nil {
+		return local, ok
+	}
+	if books, found := googleSuggestions(ctx, title, lang); len(books) > 0 {
+		return books, true
+	} else if found {
+		ok = true
+	}
+	if books := appleSuggestions(ctx, title, lang); len(books) > 0 {
+		return books, true
+	}
+	return local, ok
 }

@@ -54,3 +54,40 @@ test("series and subtitle searches offer an editable print volume even if anothe
   await volume.fill("3");
   await expect(code).toHaveValue("");
 });
+
+test("catalog outages allow a retry without losing the title or volume", async ({
+  page,
+}) => {
+  let tries = 0;
+  await page.route("**/api/suggest?*", (route) => {
+    if (++tries === 1)
+      return route.fulfill({ status: 503, json: { error: "Unavailable" } });
+    return route.fulfill({
+      json: [
+        {
+          title: "Demon Slayer: Kimetsu no Yaiba",
+          kind: "Manga",
+          language: "en",
+          edition: "VIZ",
+        },
+      ],
+    });
+  });
+  await page.goto("/");
+  await page.getByText("Add manually", { exact: true }).click();
+  const title = page.getByPlaceholder("Series title");
+  const volume = page.getByLabel("Volume", { exact: true });
+  await volume.fill("3");
+  await title.fill("demon slayer");
+  const results = page.locator(".suggestions");
+  await results.getByRole("button", { name: "Try again" }).click();
+  await results
+    .getByRole("button", { name: /Demon Slayer: Kimetsu no Yaiba.*Catalog/ })
+    .click();
+  await expect(title).toHaveValue("Demon Slayer: Kimetsu no Yaiba");
+  await expect(page.getByLabel("Edition or publisher")).toHaveValue("VIZ");
+  await expect(volume).toHaveValue("3");
+  await expect(
+    page.getByRole("combobox", { name: "Language", exact: true }),
+  ).toHaveValue("en");
+});

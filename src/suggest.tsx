@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { WishButton, type Wishes } from "./wishlist";
 import { useEffect, useState } from "react";
 import { LibraryBig, Globe } from "lucide-react";
@@ -26,7 +27,10 @@ export function TitleSuggestions({
   const query = normal(book.title);
   const lang = book.language || "en";
   const [remote, setRemote] = useState<Suggestion[]>([]);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<
+    "idle" | "searching" | "empty" | "failed"
+  >("idle");
+  const [attempt, retry] = useState(0);
   const local = groups
     .map((g) => g.first)
     .filter(
@@ -40,10 +44,10 @@ export function TitleSuggestions({
   useEffect(() => {
     setRemote([]);
     if (query.replace(/[^\p{L}\p{N}]/gu, "").length < 3) {
-      setStatus("");
+      setStatus("idle");
       return;
     }
-    setStatus("Searching the catalog…");
+    setStatus("searching");
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -52,31 +56,25 @@ export function TitleSuggestions({
           {
             signal: AbortSignal.any([
               controller.signal,
-              AbortSignal.timeout(6000),
+              AbortSignal.timeout(10000),
             ]),
           },
         );
         if (!controller.signal.aborted) {
           setRemote(list);
-          setStatus(
-            list.length
-              ? ""
-              : "No online matches. Keep typing or fill in the details.",
-          );
+          setStatus(list.length ? "idle" : "empty");
         }
       } catch {
-        if (!controller.signal.aborted)
-          setStatus(
-            "Online search unavailable. You can still enter the details.",
-          );
+        if (!controller.signal.aborted) setStatus("failed");
       }
     }, 500);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, lang]);
-  if (!query || (!local.length && !status && !remote.length)) return null;
+  }, [query, lang, attempt]);
+  if (!query || (!local.length && status === "idle" && !remote.length))
+    return null;
   const display = (b: Suggestion, own: boolean) => (
     <div
       className="suggest-row"
@@ -93,8 +91,8 @@ export function TitleSuggestions({
             : (b.standalone ?? /^(look back|goodbye?,? eri)$/i.test(b.title));
           choose({
             title: b.title,
-            edition: b.inferred || b.edition,
-            language: b.language,
+            edition: b.inferred || b.edition || book.edition,
+            language: b.language || book.language,
             kind: b.kind,
             binding: b.binding || book.binding,
             standalone,
@@ -110,9 +108,12 @@ export function TitleSuggestions({
             {!own && b.volume && " · Vol. " + b.volume}
           </strong>
           {b.subtitle && <small>{b.subtitle}</small>}
+          {!own && b.uncertain && (
+            <small>{t("Title only · Check language and edition")}</small>
+          )}
           <small>
             {[
-              own ? "On your shelf" : "Catalog",
+              own ? t("On your shelf") : b.evidence || t("Catalog"),
               b.kind,
               languages[b.language || ""],
               b.inferred || b.edition,
@@ -150,7 +151,28 @@ export function TitleSuggestions({
             ),
         )
         .map((b) => display(b, false))}
-      {status && <small role="status">{status}</small>}
+      {status !== "idle" && (
+        <div className="search-status">
+          <small role="status">
+            {status === "searching"
+              ? t("Searching the catalog…")
+              : status === "empty"
+                ? t("No online matches. Keep typing or fill in the details.")
+                : t(
+                    "Couldn’t reach the catalog. You can still enter the details.",
+                  )}
+          </small>
+          {status === "failed" && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => retry((n) => n + 1)}
+            >
+              {t("Try again")}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

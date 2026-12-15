@@ -158,7 +158,7 @@ func Run(db *sql.DB, views fs.FS) error {
 	for _, method := range []string{"GET", "PUT", "DELETE"} {
 		api.HandleFunc(method+" /api/books/{id}/cover", s.cover)
 	}
-	api.HandleFunc("GET /api/suggest", s.suggest)
+	api.HandleFunc("GET /api/suggest", logOperation("suggest", s.suggest))
 	api.HandleFunc("GET /api/isbn/{isbn}", logOperation("isbn", s.lookup))
 	api.HandleFunc("POST /api/scan", s.scan)
 	api.HandleFunc("POST /api/assistant", s.ask)

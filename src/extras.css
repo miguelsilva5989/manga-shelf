@@ -86,6 +86,13 @@
   padding: 9px 12px;
   min-height: 54px;
 }
+.suggestions .search-status small {
+  white-space: normal;
+}
+.suggestions .search-status button {
+  min-height: 36px;
+  padding: 4px 0;
+}
 .suggestions button span {
   min-width: 0;
 }
