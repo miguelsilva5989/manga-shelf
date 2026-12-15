@@ -1,4 +1,25 @@
 export default {
+  Books: "Libros",
+  Editions: "Ediciones",
+  "Verified missing": "Faltantes confirmados",
+  Upcoming: "Próximos",
+  "Catalog coverage": "Cobertura del catálogo",
+  "Editions with reports · {checked} of {total}":
+    "Ediciones con informe · {checked} de {total}",
+  "Add your first book to start tracking this shelf.":
+    "Añade tu primer libro para empezar la colección.",
+  "See missing volumes": "Ver tomos que faltan",
+  "Detailed figures": "Ver cifras detalladas",
+  "Partial reports": "Informes parciales",
+  "Your series price": "Tu precio para la serie",
+  "Your format price": "Tu precio por formato",
+  "Default format estimate": "Estimación por formato",
+  "Publisher list price": "Precio de editorial",
+  "Estimate for these volumes": "Estimación de estos tomos",
+  "Estimated total": "Total estimado",
+  remaining: "restantes",
+  "Check stores for current prices.":
+    "Consulta el precio actual en las tiendas.",
   "Ask about this volume": "Pregunta sobre este tomo",
   "Ask about this edition": "Pregunta sobre esta edición",
   "Ask about your library": "Pregunta sobre tu biblioteca",

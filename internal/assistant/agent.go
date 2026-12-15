@@ -101,15 +101,26 @@ type call struct {
 }
 
 type arguments struct {
+	focusTitle string
 	tools.Filter
-	Budget     int    `json:"budgetCents,omitempty"`
-	Currency   string `json:"currency,omitempty"`
-	SkipWishes bool   `json:"skipWishlist,omitempty"`
+	Budget        int    `json:"budgetCents,omitempty"`
+	Currency      string `json:"currency,omitempty"`
+	SkipWishes    bool   `json:"skipWishlist,omitempty"`
+	IncludePrices bool   `json:"includePrices,omitempty"`
 }
 
 func (s *snapshot) lookup(ctx context.Context, name string, a arguments) (any, error) {
 	q := a.Filter
 	q.Limit = new(12)
+	if name != "get_collection_stats" {
+		if name == "get_wishlist" {
+			if a.focusTitle != "" && strings.Contains(words(a.focusTitle), words(q.Query)) {
+				q.Query = a.focusTitle
+			}
+		} else {
+			s, q.Query = s.focus(a.focusTitle, q.Query)
+		}
+	}
 	switch name {
 	case "get_collection_stats":
 		return tools.Summary(s)(ctx, struct{}{})
@@ -120,7 +131,11 @@ func (s *snapshot) lookup(ctx context.Context, name string, a arguments) (any, e
 	case "get_wishlist":
 		return tools.BookList(s.Wishlist)(ctx, q)
 	case "get_missing_volumes":
-		return tools.ReleaseList(s, "missing")(ctx, q)
+		page, err := tools.ReleaseList(s, "missing")(ctx, q)
+		if err == nil && a.IncludePrices {
+			return s.estimate(page), nil
+		}
+		return page, err
 	case "get_upcoming_releases":
 		return tools.ReleaseList(s, "upcoming")(ctx, q)
 	case "get_release_report":
@@ -228,6 +243,10 @@ func Ask(ctx context.Context, store tools.Reader, prices Prices, provider Provid
 		return send(Event{Text: answer})
 	}
 
+	title := mentionedTitle(shelf.books, r.Question)
+	if title != "" {
+		prompt["mentionedTitle"] = title
+	}
 	calls, err := provider.selectTools(ctx, prompt)
 	if err != nil {
 		return err
@@ -237,6 +256,9 @@ func Ask(ctx context.Context, store tools.Reader, prices Prices, provider Provid
 			return err
 		}
 	}
+	pricing := priceQuestion.MatchString(r.Question)
+	needEstimate := pricing && missingQuestion.MatchString(r.Question) && (title != "" || shelf.scope != nil)
+	var fallback arguments
 	for _, c := range calls {
 		if shelf.scope != nil && c.Name == "get_series" {
 			continue
@@ -245,7 +267,26 @@ func Ask(ctx context.Context, store tools.Reader, prices Prices, provider Provid
 		if !strings.HasPrefix(strings.TrimSpace(c.Arguments), "{") || json.Unmarshal([]byte(c.Arguments), &a) != nil {
 			return errors.New("Could not understand the model’s shelf filters. Try rephrasing.")
 		}
+		switch c.Name {
+		case "get_missing_volumes":
+			a.IncludePrices = a.IncludePrices || pricing
+			needEstimate = false
+		case "plan_purchases":
+			needEstimate = false
+		case "get_series":
+			fallback = a
+		}
+		a.focusTitle = title
 		if err := read(c.Name, a); err != nil {
+			return err
+		}
+	}
+	// A series count alone cannot price missing volumes.
+	if needEstimate {
+		fallback.focusTitle = title
+		fallback.IncludePrices = true
+		fallback.Offset = 0
+		if err := read("get_missing_volumes", fallback); err != nil {
 			return err
 		}
 	}

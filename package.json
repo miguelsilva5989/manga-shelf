@@ -13,6 +13,7 @@
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@inertiajs/react": "^3.11.0",
     "lucide-react": "^1.91.0",
+    "marked": "^18.4.2",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -26,6 +26,9 @@ import { ShelfCat } from "./art";
 import { t } from "./i18n";
 import { AskContext, type Scope } from "./ask-context";
 import { Sources, type Actions } from "./ask-sources";
+import { ShelfSummary } from "./ask-summary";
+import { ReplyText } from "./ask-reply";
+import "./ask-reply.css";
 import {
   readReply,
   recent,
@@ -345,33 +348,66 @@ export function AskShelf({
                       {options}
                     </div>
                   ) : (
-                    turns.map((turn, i) => (
-                      <div
-                        className="ask-turn"
-                        data-latest={i === turns.length - 1 ? "" : undefined}
-                        key={thread.id + "-" + i}
-                      >
-                        <div className="ask-question">{turn.question}</div>
-                        <strong className="ask-by">
-                          <MessageCircleQuestion size={17} />{" "}
-                          {turn.quick ? t("From your shelf") : turn.via}
-                        </strong>
-                        {turn.answer ? (
-                          <p className="ask-answer">{turn.answer}</p>
-                        ) : (
-                          <p className="ask-wait" role="status">
-                            {t(
-                              turn.sources.length
-                                ? "Writing the answer…"
-                                : "Checking your shelf…",
-                            )}
-                          </p>
-                        )}
-                        {!!turn.sources.length && (
-                          <Sources sources={turn.sources} actions={links} />
-                        )}
-                      </div>
-                    ))
+                    turns.map((turn, i) => {
+                      const summary =
+                        turn.sources[0]?.tool === "get_collection_stats";
+                      const sources = summary
+                        ? turn.sources.slice(1)
+                        : turn.sources;
+                      return (
+                        <div
+                          className="ask-turn"
+                          data-latest={i === turns.length - 1 ? "" : undefined}
+                          key={thread.id + "-" + i}
+                        >
+                          <div className="ask-question">{turn.question}</div>
+                          <strong className="ask-by">
+                            <MessageCircleQuestion size={17} />{" "}
+                            {turn.quick ? t("From your shelf") : turn.via}
+                          </strong>
+                          {turn.answer || summary ? (
+                            <div className="ask-answer">
+                              {summary && (
+                                <ShelfSummary
+                                  result={turn.sources[0].result}
+                                  showMissing={
+                                    !pending &&
+                                    i === turns.length - 1 &&
+                                    !sources.some(
+                                      (s) => s.tool === "get_missing_volumes",
+                                    )
+                                      ? () =>
+                                          void submit(
+                                            t("Which volumes am I missing?"),
+                                            "get_missing_volumes",
+                                          )
+                                      : undefined
+                                  }
+                                />
+                              )}
+                              {turn.answer && !(summary && turn.quick) && (
+                                <ReplyText
+                                  text={turn.answer}
+                                  summary={summary}
+                                  streaming={turn === pending}
+                                />
+                              )}
+                            </div>
+                          ) : (
+                            <p className="ask-wait" role="status">
+                              {t(
+                                turn.sources.length
+                                  ? "Writing the answer…"
+                                  : "Checking your shelf…",
+                              )}
+                            </p>
+                          )}
+                          {!!sources.length && (
+                            <Sources sources={sources} actions={links} />
+                          )}
+                        </div>
+                      );
+                    })
                   )}
                   {!pending && page?.result.nextOffset && (
                     <button

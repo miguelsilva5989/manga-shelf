@@ -174,3 +174,61 @@ func TestLocalPagination(t *testing.T) {
 		}
 	}
 }
+
+func TestMissingPriceQuestion(t *testing.T) {
+	books := []library.Book{
+		{ID: 2, Title: "Darling in the Franxx", Edition: "Ghost Ship", Volume: "1", Language: "en", Kind: "Manga", Report: &library.Report{Releases: []library.Release{{Number: 2, Published: true}}}},
+		{ID: 1, Title: "My Dress-Up Darling", Edition: "Seinen Manga", Volume: "13", Language: "en", Kind: "Manga", Report: &library.Report{
+			Checked: "2026-03-01", Source: "Publisher", Releases: []library.Release{
+				{Number: 13, Published: true},
+				{Number: 14, Published: true, ISBN: "9781646094325", USD: 1499},
+				{Number: 15, Published: true, ISBN: "9781646094998"},
+				{Number: 16, Date: "2027-01-01"},
+			}}},
+	}
+	question := "current price on my dress up darling missing books"
+	if mentionedTitle(books, "compare my dress-up darling and darling in the franxx") != "" || mentionedTitle(books, "Darling") != "" {
+		t.Fatal("resolved an ambiguous title")
+	}
+	for _, args := range []string{"Darling", "My Dress Up Darling", ""} {
+		t.Run(args, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				raw, _ := io.ReadAll(r.Body)
+				if strings.Contains(string(raw), "Franxx") {
+					t.Error("unrelated book leaked into provider request")
+				}
+				if !strings.Contains(string(raw), "shelfResults") {
+					calls := []call{{Name: "get_series", Arguments: `{"query":"Darling"}`}}
+					if args != "" {
+						calls = append(calls, call{Name: "get_missing_volumes", Arguments: fmt.Sprintf(`{"query":%q}`, args)})
+					}
+					var out []object
+					for _, c := range calls {
+						out = append(out, object{"type": "function_call", "name": c.Name, "arguments": c.Arguments})
+					}
+					json.NewEncoder(w).Encode(object{"status": "completed", "output": out})
+					return
+				}
+				if !strings.Contains(string(raw), "pageCostCents") || !strings.Contains(string(raw), "2400") {
+					t.Error("missing price context")
+				}
+				fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Test\"}\n\ndata: {\"type\":\"response.completed\"}\n\n")
+			}))
+			defer srv.Close()
+			var results []Source
+			err := Ask(t.Context(), fixture{books: books}, Prices{Currency: "EUR"}, Provider{Endpoint: srv.URL, Responses: true}, Request{Question: question}, func(e Event) error {
+				if e.Source != nil {
+					results = append(results, *e.Source)
+				}
+				return nil
+			})
+			if err != nil || len(results) != 2 || results[0].Result.(tools.Page[tools.SeriesInfo]).Total != 1 {
+				t.Fatalf("err %v results %+v", err, results)
+			}
+			got := results[1].Result.(estimate)
+			if got.Total != 2 || len(got.Items) != 2 || got.PageCost != 2400 || got.Items[0].Basis != "default" || got.Items[0].ListUSD != 1499 || got.Items[1].ISBN != "9781646094998" {
+				t.Fatal(got)
+			}
+		})
+	}
+}

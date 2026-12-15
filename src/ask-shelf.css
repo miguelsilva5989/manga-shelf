@@ -246,8 +246,7 @@ dialog.ask-panel::backdrop {
   color: var(--soft);
 }
 .ask-answer {
-  white-space: pre-wrap;
-  line-height: 1.6;
+  line-height: 1.55;
   margin-top: 8px;
 }
 .ask-sources details {
@@ -280,6 +279,9 @@ dialog.ask-panel::backdrop {
   overflow-wrap: anywhere;
 }
 .ask-record small,
+.ask-edition-head small,
+.ask-total small,
+.ask-coverage small,
 .ask-recent small {
   color: var(--soft);
   display: block;

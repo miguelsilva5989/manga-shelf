@@ -28,15 +28,15 @@ var unescape = strings.NewReplacer(`\u0026`, "&", `\u003c`, "<", `\u003e`, ">")
 var deluxe = regexp.MustCompile(`(?i)\bdeluxe\b`)
 var omnibus = regexp.MustCompile(`(?i)\bomnibus\b`)
 
-func (p Prices) cost(b library.Book, r library.Release) int {
+func (p Prices) cost(b library.Book, r library.Release) (int, string) {
 	k := b.Series().Key()
 	encoded, _ := json.Marshal([]string{k.Title, k.Edition, k.Language, k.Kind})
 	key := unescape.Replace(string(encoded))
 	if v, ok := p.Prices[p.Currency+key]; ok {
-		return v
+		return v, "series"
 	}
 	if p.Currency == "USD" && r.USD > 0 {
-		return r.USD
+		return r.USD, "publisher"
 	}
 	format := 0
 	switch {
@@ -48,14 +48,16 @@ func (p Prices) cost(b library.Book, r library.Release) int {
 		format = 1
 	}
 	if v, ok := p.Prices[p.Currency+strconv.Itoa(format)]; ok {
-		return v
+		return v, "format"
 	}
-	return rates[p.Currency][format]
+	return rates[p.Currency][format], "default"
 }
 
 type pick struct {
 	tools.ReleaseInfo
-	Cost int `json:"costCents"`
+	Cost    int    `json:"costCents"`
+	Basis   string `json:"priceBasis"`
+	ListUSD int    `json:"listUSDCents,omitempty"`
 }
 type plan struct {
 	Items       []pick `json:"items"`
@@ -105,7 +107,7 @@ func (s *snapshot) plan(ctx context.Context, q tools.Filter, a arguments) (plan,
 				continue
 			}
 			item := tools.ReleaseInfo{Series: c.Series, Volume: r.Label(), Status: "missing", ISBN: r.ISBN, Date: r.Date, Source: c.Report.Source, Checked: c.Report.Checked, Partial: c.Report.Partial}
-			group.items = append(group.items, pick{item, s.prices.cost(examples[c.Key()], r)})
+			group.items = append(group.items, s.prices.pick(item, examples[c.Key()], r))
 		}
 		if len(group.items) > 0 {
 			runs = append(runs, group)
@@ -134,4 +136,40 @@ func (s *snapshot) plan(ctx context.Context, q tools.Filter, a arguments) (plan,
 		}
 	}
 	return p, nil
+}
+
+var missingQuestion = regexp.MustCompile(`(?i)\b(missing|faltan?|faltantes|pendientes?)\b`)
+var priceQuestion = regexp.MustCompile(`(?i)\b(prices?|pricing|costs?|how much|precios?|cu[aá]nto|cuestan?|costar[ií]an?)\b`)
+
+func (p Prices) pick(item tools.ReleaseInfo, b library.Book, r library.Release) pick {
+	cost, basis := p.cost(b, r)
+	return pick{ReleaseInfo: item, Cost: cost, Basis: basis, ListUSD: r.USD}
+}
+
+type estimate struct {
+	tools.Page[pick]
+	Currency string `json:"currency"`
+	PageCost int    `json:"pageCostCents"`
+}
+
+// Only total the visible page. Never extrapolate a price for unseen records.
+func (s *snapshot) estimate(page tools.Page[tools.ReleaseInfo]) estimate {
+	out := estimate{Page: tools.Page[pick]{Total: page.Total, NextOffset: page.NextOffset, Items: []pick{}}, Currency: s.prices.Currency}
+	for _, item := range page.Items {
+		for _, book := range s.books {
+			if book.Report == nil || book.Series().Key() != item.Key() {
+				continue
+			}
+			for _, release := range book.Report.Releases {
+				if release.Label() == item.Volume && release.ISBN == item.ISBN {
+					pick := s.prices.pick(item, book, release)
+					out.Items = append(out.Items, pick)
+					out.PageCost += pick.Cost
+					break
+				}
+			}
+			break
+		}
+	}
+	return out
 }

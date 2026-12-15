@@ -597,6 +597,7 @@ function Library({
       }
       headers={assistantModel ? {} : aiHeaders}
       currency={valuation.currency}
+      region={region}
       groups={groups}
       wishes={wishes}
       view={setPhoneVolume}

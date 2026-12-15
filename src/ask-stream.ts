@@ -10,6 +10,8 @@ export type Row = Book & {
   owned?: number;
   verifiedMissing?: number;
   costCents?: number;
+  priceBasis?: "series" | "publisher" | "format" | "default";
+  listUSDCents?: number;
   date?: string;
 };
 export type Evidence = {
@@ -27,6 +29,7 @@ export type Evidence = {
     upcoming?: number;
     currency?: string;
     totalCents?: number;
+    pageCostCents?: number;
     budgetCents?: number;
   };
 };
