@@ -804,3 +804,99 @@ test("changing provider clears prior key and model, and sends the selected confi
     "Orchard",
   );
 });
+
+test("release calendar and shopping retain each translation's ISBN when switching marketplaces", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-03-01T12:00:00Z"));
+  const book = (
+    id: number,
+    language: string,
+    volume: string,
+    number: number,
+    date: string,
+    isbn: string,
+  ) => ({
+    id,
+    title: "Orchard",
+    kind: "Manga",
+    language,
+    volume,
+    isbn: "",
+    edition: "Publisher",
+    report: {
+      source: "Publisher",
+      url: "https://example.org",
+      checked: "2026-03-01",
+      partial: true,
+      releases: [
+        { date, number, isbn, url: "https://example.org/" + id },
+        {
+          number: 8,
+          date: "2026-10-01",
+          isbn: "",
+          url: "https://example.org/later",
+        },
+      ],
+    },
+  });
+  const books = [
+    book(1, "en", "1", 2, "2026-04-04", "9781974769148"),
+    book(2, "es", "1", 2, "2026-03-12", "9788467984484"),
+    book(3, "it", "2", 2, "2026-03-14", "9781421536255"),
+  ];
+  let region = "es";
+  await page.route("**/api/marketplace", (route) => {
+    if (route.request().method() === "PUT")
+      region = route.request().postDataJSON().region;
+    return route.fulfill({ json: { region } });
+  });
+  await page.route("**/api/books", (route) => route.fulfill({ json: books }));
+  await page.goto("/");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const tray = page.getByRole("region", { name: "Release calendar" });
+  const releases = tray.getByRole("article");
+  await expect(releases).toHaveCount(2);
+  await expect(releases.first()).toContainText("Spanish");
+  await expect(releases.last()).toContainText("English");
+  const spanish = tray.getByRole("link", { name: /in Spanish on Amazon/ });
+  const english = tray.getByRole("link", { name: /in English on Amazon/ });
+  await expect(spanish).toHaveAttribute(
+    "href",
+    "https://www.amazon.es/s?k=9788467984484",
+  );
+  await expect(english).toHaveAttribute(
+    "href",
+    "https://www.amazon.es/s?k=9781974769148",
+  );
+  await page.getByLabel("Account", { exact: true }).click();
+  await page.getByLabel("Amazon marketplace").selectOption("co.jp");
+  await page.getByRole("button", { name: "Save marketplace" }).click();
+  await expect(english).toHaveAttribute(
+    "href",
+    "https://www.amazon.co.jp/s?k=9781974769148",
+  );
+  await expect(spanish).toHaveAttribute(
+    "href",
+    "https://www.amazon.co.jp/s?k=9788467984484",
+  );
+  await tray.getByRole("button", { name: /All dates/ }).click();
+  await expect(releases).toHaveCount(5);
+  await expect(tray.locator(".order-link")).toHaveCount(2);
+  await expect(releases.last().getByRole("link")).toHaveAttribute(
+    "href",
+    "https://example.org/later",
+  );
+  await tray.getByRole("button", { name: /Upcoming releases/ }).click();
+  await expect(releases.first()).toBeHidden();
+  await page.locator(".series").filter({ hasText: "English" }).click();
+  await expect(page.locator(".shop-edition .order-link")).toHaveAttribute(
+    "href",
+    "https://www.amazon.co.jp/s?k=9781974769148",
+  );
+  await page.reload();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(
+    tray.getByRole("button", { name: /Releasing soon/ }),
+  ).toHaveAttribute("aria-expanded", "false");
+});

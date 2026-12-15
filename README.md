@@ -71,6 +71,14 @@ The server automatically checks numbered series with a saved language, then refr
 
 The overview counts published volumes verified as of the last successful check. Tap a missing number to review the ISBN before adding it. Future listings stay separate. Possible gaps are unverified numbers below the highest owned volume, up to 2500. The shelf filter includes these so you can investigate them. Reports are shared across devices. **Add all previous** previews the gaps below your highest owned number in this edition. Confirm only if you own them. It skips announced future volumes, fills known ISBNs and leaves unverified numbers without an ISBN.
 
+## Release calendar and Amazon
+
+**Releasing soon** shows unowned books in your saved translations for the next 90 days. Tap **All dates** to see later announcements. When all known dates are farther away, the section shows **Upcoming releases**. Tap the heading to collapse it. Dates come from the latest catalog report, so changes may take a day to appear.
+
+In **Account → Amazon marketplace**, choose your store and save it. The shared library defaults to Amazon Spain. Changing stores leaves the language and edition untouched. Amazon links open a search for the specific ISBN-13. Check the listing’s language, binding and availability before ordering. The app does not place orders or check stock.
+
+Expand a series to choose a missing or upcoming volume to look up. Only volumes with a valid catalog ISBN and a known language have an Amazon link. For other upcoming volumes, tap the title to check the publisher listing.
+
 ## AI settings
 
 Barcode scanning, manual entry and catalog checks work without AI. For shelf photos and printed ISBN recognition, open **Scan settings**. Select a provider, type the model ID exactly as listed in your provider account, and supply a personal key if the server has none. Pick a model that supports **image input and structured JSON**.

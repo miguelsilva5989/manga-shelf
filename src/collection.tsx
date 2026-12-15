@@ -1,3 +1,4 @@
+import { ShoppingOptions } from "./shopping";
 import { Modal } from "./modal";
 import { preparePhoto } from "./camera";
 import { useState, useRef } from "react";
@@ -198,6 +199,7 @@ export function usePreference<T extends string>(
 }
 type Props = {
   groups: Collection[];
+  region: string;
   refresh: () => Promise<void>;
   edit: (b: Book) => void;
   add: (b: Book) => void;
@@ -527,6 +529,7 @@ function VolumeDetails({
 function Series({
   dense,
   group: g,
+  region,
   refresh,
   edit,
   add,
@@ -966,6 +969,7 @@ function Series({
                   ) : (
                     <p>No missing volumes among the verified releases.</p>
                   )}
+                  <ShoppingOptions group={g} region={region} />
                   {upcoming.map((v) => (
                     <p key={v.number}>
                       Upcoming ·{" "}

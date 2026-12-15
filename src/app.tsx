@@ -43,12 +43,16 @@ import "./style.css";
 import "./collection.css";
 import "./account.css";
 import "./density.css";
+import { ReleaseTray, StoreSettings } from "./shopping";
+import "./shopping.css";
 import { Login, Account, ThemeSwitch } from "./account";
 
 type Props = {
   books: Book[];
   providers: Record<string, { name: string; model: string; hasKey: boolean }>;
   defaultProvider: string;
+  marketplace: string;
+  marketplaces: Record<string, string>;
   hosted: boolean;
   username: string;
   desktop: boolean;
@@ -95,6 +99,8 @@ const methods = [
 const count = (n: number, s: string) => n + " " + s + (n === 1 ? "" : "s");
 function Library({
   books: initial,
+  marketplace,
+  marketplaces,
   providers,
   defaultProvider,
   hosted,
@@ -108,6 +114,7 @@ function Library({
   );
   const compact = overview === "compact";
   const toggleLabel = compact ? "Expand overview" : "Collapse overview";
+  const [region, setRegion] = useState(marketplace);
   const [books, setBooks] = useState(initial);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState(false);
@@ -175,10 +182,16 @@ function Library({
     const sync = () => {
       if (!document.hidden) void refresh().catch(() => {});
     };
-    window.addEventListener("focus", sync);
+    const onFocus = () => {
+      sync();
+      void api<{ region: string }>("marketplace")
+        .then((p) => setRegion(p.region))
+        .catch(() => {});
+    };
+    window.addEventListener("focus", onFocus);
     const timer = setInterval(sync, 20000);
     return () => {
-      window.removeEventListener("focus", sync);
+      window.removeEventListener("focus", onFocus);
       clearInterval(timer);
     };
   }, []);
@@ -435,16 +448,14 @@ function Library({
               </button>
             )}
             <ThemeSwitch />
-            {hosted && (
-              <button
-                className="icon account-button"
-                title="Account"
-                aria-label="Account"
-                onClick={() => open("account")}
-              >
-                <UserRound />
-              </button>
-            )}
+            <button
+              className="icon account-button"
+              title="Account"
+              aria-label="Account"
+              onClick={() => open("account")}
+            >
+              <UserRound />
+            </button>
             <button
               className="icon settings"
               title="Scan settings"
@@ -540,6 +551,7 @@ function Library({
             </div>
           </section>
         </div>
+        <ReleaseTray groups={groups} region={region} />
         <section className="collection">
           <div className="row tools">
             <h2>
@@ -579,6 +591,7 @@ function Library({
           ) : visible.length ? (
             <Collections
               groups={visible}
+              region={region}
               refresh={refresh}
               edit={(b) => review([b], "edit")}
               add={(b) => review([b], "manual")}
@@ -942,6 +955,18 @@ function Library({
                     </button>
                   </div>
                 </>
+              )}
+              {mode === "account" && (
+                <StoreSettings
+                  key={region}
+                  stores={marketplaces}
+                  region={region}
+                  saved={(next) => {
+                    setRegion(next);
+                    open();
+                    setMessage("Marketplace saved · Amazon." + next);
+                  }}
+                />
               )}
               {mode === "account" && hosted && (
                 <Account

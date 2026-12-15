@@ -83,3 +83,46 @@ test("hosted sign-in, session revocation, password change and logout", async ({
   ).toBe(200);
   await second.dispose();
 });
+
+test("the Amazon store is private, allowlisted and shared across sessions", async ({
+  page,
+  playwright,
+}) => {
+  const options = {
+    baseURL: "http://localhost:7499",
+    extraHTTPHeaders: { "X-Shelf": "1" },
+  };
+  const other = await playwright.request.newContext(options);
+  const save = (region: string) =>
+    other.put("/api/marketplace", { data: { region } });
+  expect((await other.get("/api/marketplace")).status()).toBe(401);
+  expect((await save("es")).status()).toBe(401);
+  const login = { username: "test", password: "local-fixture-sign-in" };
+  expect((await other.post("/api/login", { data: login })).status()).toBe(200);
+  const previous = (await (await other.get("/api/marketplace")).json()).region;
+  const next = previous === "co.uk" ? "es" : "co.uk";
+  try {
+    expect((await save("com@untrusted.example")).status()).toBe(400);
+    await page.goto("/");
+    await page.getByLabel("Username").fill(login.username);
+    await page.getByLabel("Password", { exact: true }).fill(login.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByLabel("Account", { exact: true }).click();
+    const select = page.getByLabel("Amazon marketplace");
+    await expect(select).toHaveValue(previous);
+    await select.selectOption(next);
+    await page.getByRole("button", { name: "Save marketplace" }).click();
+    await expect(
+      page.getByText("Marketplace saved · Amazon." + next),
+    ).toBeVisible();
+    expect(await (await other.get("/api/marketplace")).json()).toEqual({
+      region: next,
+    });
+    await page.reload();
+    await page.getByLabel("Account", { exact: true }).click();
+    await expect(select).toHaveValue(next);
+  } finally {
+    await save(previous);
+    await other.dispose();
+  }
+});

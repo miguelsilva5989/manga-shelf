@@ -38,7 +38,7 @@ func main() {
 	must(err)
 	defer db.Close()
 	db.SetMaxOpenConns(6)
-	_, err = db.Exec(schema + accountSchema + artworkSchema)
+	_, err = db.Exec(schema + accountSchema + artworkSchema + marketplaceSchema)
 	must(err)
 	if len(os.Args) > 1 && os.Args[1] == "set-password" {
 		must(setPassword(db))
@@ -82,7 +82,12 @@ func main() {
 				if err != nil {
 					return web.Fail(err)
 				}
+				var region string
+				if err := db.QueryRowContext(req.Context(), "SELECT marketplace FROM shelf_preferences WHERE singleton").Scan(&region); err != nil {
+					return web.Fail(err)
+				}
 				return inertia.Render("Library", inertia.Props{
+					"marketplace": region, "marketplaces": marketplaces,
 					"books": books, "providers": s.providers, "defaultProvider": s.defaultProvider,
 					"username": username, "hosted": hosted, "desktop": !hosted && req.TLS == nil,
 				})
@@ -102,6 +107,8 @@ func main() {
 	} else {
 		mux.Handle("/api/", api)
 	}
+	api.HandleFunc("GET /api/marketplace", s.marketplace)
+	api.HandleFunc("PUT /api/marketplace", s.marketplace)
 	api.HandleFunc("GET /api/books", s.library)
 	api.HandleFunc("POST /api/books", logOperation("save", s.save))
 	api.HandleFunc("PUT /api/books/{id}", s.update)

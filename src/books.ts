@@ -120,8 +120,10 @@ export function group(books: Book[]) {
         (v) => v.published || (v.date && v.date <= report.checked),
       ) ?? [];
     const upcoming =
-      report?.releases.filter((v) => !v.published && v.date > report.checked) ??
-      [];
+      report?.releases.filter(
+        (v) =>
+          !v.published && v.date > report.checked && !numbers.has(v.number),
+      ) ?? [];
     const missing = released.filter((v) => !numbers.has(v.number));
     const possibleGaps = gaps.filter(
       (n) => !report?.releases.some((v) => v.number === n),
