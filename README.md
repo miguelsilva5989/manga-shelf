@@ -4,7 +4,7 @@ Track your manga by series, edition and language. Scan a barcode with your phone
 
 [Self-host with Docker](docs/self-hosting.md) · [Run locally](#run-locally) · [Configure AI](#ai-settings)
 
-![Manga Shelf in dark mode showing a six-series demo collection](docs/screenshots/library.png)
+![Dark mode gallery with the illustrated overview, Manga pinned and six series on the shelf](docs/screenshots/library.png)
 
 ## Start with Docker
 
@@ -29,11 +29,12 @@ unset shelf_password
 - Group by type, language, publisher, genre or custom shelf. Use **Organize** to change the language, type or shelf for an edition.
 - The compact header expands to a day or night illustration. Theme, layout and size preferences stay in your browser.
 
-![Detailed cards with miniature book spines](docs/screenshots/cards.png)
+![Light mode with a compact overview, detailed cards and numbered book spines](docs/screenshots/cards.png)
 
 <p align="center">
-  <img src="docs/screenshots/phone.png" width="300" alt="Compact gallery on a phone">
-  <img src="docs/screenshots/volume.png" width="300" alt="Browsing volume details on a phone">
+  <img src="docs/screenshots/phone.png" width="32%" alt="Mobile gallery with shelf filters and a pinned Manga group">
+  <img src="docs/screenshots/series.png" width="32%" alt="Expanded One Piece collection with individual covers and ISBNs">
+  <img src="docs/screenshots/volume.png" width="32%" alt="One Piece volume 4 with edition details and navigation between volumes">
 </p>
 
 The screenshots use sample data. Cover art shown in the demo comes from the [VIZ catalog](https://www.viz.com/manga-books) and belongs to the respective rights holders.
@@ -79,6 +80,11 @@ Use the top navigation bar to open the value estimate, release inbox, achievemen
 Use **Suggest manga** for the whole library, or **More like this** inside a series. Each series contributes its genres once, with extra weight for the primary genre. The app ranks a built-in selection of English print editions and skips titles already on the shelf. For a mature series, **More like this** starts with a Mature filter unless you selected another age group. It distinguishes sexual humor and adult romance from action or horror. When a series has known themes but no matching titles, the app says so. **Review vol. 1** opens an editable form. Adding the book requires confirmation. Matching runs locally without AI. Cover images load from the publishers or Open Library.
 
 Filter the shelf and release calendar by genre and age, group by primary genre or sort by age rating. **Organize** lets you set a genre or rating for an edition. Automatic labels use the linked English publisher or distributor reference, usually for volume 1. Ratings can vary by volume and region. Other titles are **Unrated** unless you set a custom rating. **Teen** includes 13+, **Older teen** includes Teen Plus, 16+ and 17+, and **Mature** includes 18+. **Hide mature & unrated** shows only titles with a known lower rating. These filters help browsing and do not restrict access to the library.
+
+<p align="center">
+  <img src="docs/screenshots/suggestions.png" width="49%" alt="Recommendations for One Piece with shared genres and wishlist buttons">
+  <img src="docs/screenshots/wishlist.png" width="49%" alt="Wishlist with cover images and Amazon and Libristo searches for each edition">
+</p>
 
 ## Covers and release checks
 
