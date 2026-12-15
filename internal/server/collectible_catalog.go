@@ -151,6 +151,9 @@ func searchCollectibles(w http.ResponseWriter, r *http.Request) {
 // These fixed product shots also work for already saved, unboxed pieces.
 // Cache only the small, bounded set of known images.
 var exampleSources = map[string]string{
+	"proof-2b":      "https://www.proof-toy.com/master/wp-content/uploads/2024/06/2B13_0041-683x1024.jpg",
+	"proof-2b-2":    "https://www.proof-toy.com/master/wp-content/uploads/2024/06/2B1_0093_B-683x1024.jpg",
+	"proof-2b-3":    "https://www.proof-toy.com/master/wp-content/uploads/2024/06/2B4_0098_B-683x1024.jpg",
 	"marin-12232":   "https://www.goodsmile.com/gsc-webrevo-sdk-storage-prd/product/image/12232/Lwr2W8q3Fp1QdAYJVSey5x0KRbED7muk.jpg",
 	"marin-12232-2": "https://www.goodsmile.com/gsc-webrevo-sdk-storage-prd/product/image/12232/V2PF3UTSYLBxJHEwzqycpWKgQ548N6Ru.jpg",
 	"marin-12232-3": "https://www.goodsmile.com/gsc-webrevo-sdk-storage-prd/product/image/12232/Bj30KNW1Cgz4kr8wX2xAsuLnp5JMTfHv.jpg",
@@ -179,7 +182,14 @@ func collectibleArt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req, _ := http.NewRequestWithContext(r.Context(), "GET", src, nil)
-	res, err := productClient.Do(req)
+	client := productClient
+	if example != "" {
+		// Some manufacturer galleries are slow on their first request.
+		cached := *productClient
+		cached.Timeout = 20 * time.Second
+		client = &cached
+	}
+	res, err := client.Do(req)
 	if err != nil {
 		http.NotFound(w, r)
 		return

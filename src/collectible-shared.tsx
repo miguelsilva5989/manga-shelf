@@ -68,6 +68,18 @@ export type Suggestion = Partial<Piece> & {
   alternateArt?: string[];
   source?: string;
 };
+const exploration: Suggestion = {
+  name: "2B (YoRHa No. 2 Type B) – Exploration",
+  kind: "Figure",
+  franchise: "NieR:Automata Ver1.1a",
+  character: "2B and Pod 042",
+  manufacturer: "PROOF",
+  edition: "Exploration",
+  scale: "1:7",
+  heightCm: "31",
+  barcode: "4582666820582",
+  source: "https://www.proof-toy.com/2024/07/04/4582666820582/",
+};
 export const starters: Suggestion[] = [
   {
     name: "Monolith Music Box Statuette",
@@ -104,6 +116,7 @@ export const starters: Suggestion[] = [
     scale: "1:7",
     heightCm: "24",
   },
+  exploration,
   {
     name: "Square Enix Masterline NieR:Automata 1/4 Scale - 2B (YoRHa No. 2 Type B)",
     kind: "Statue",
@@ -136,6 +149,15 @@ export const empty = (currency: string): Piece => ({
 });
 export const artURL = (key: string) =>
   "/api/collectibles/art?src=" + encodeURIComponent(key);
+// Keep conflicting metadata visible until the owner reviews the alternative.
+export function editionSuggestion(p: Partial<Piece>) {
+  if (
+    p.scale?.replace(/\s/g, "").replace("/", ":") === "1:7" &&
+    (catalogName(p.model || "") === "sem02" ||
+      /masterline.*2b/i.test(p.name || ""))
+  )
+    return exploration;
+}
 export function exampleArt(p: Partial<Piece>) {
   const name = catalogName(p.name || "");
   const game = catalogName(p.franchise || "");
@@ -146,6 +168,15 @@ export function exampleArt(p: Partial<Piece>) {
   const maker = catalogName(p.manufacturer || "");
   const product =
     name + catalogName(p.edition || "") + catalogName(p.character || "");
+  if (
+    p.barcode === exploration.barcode ||
+    (product.includes("2b") &&
+      (product.includes("exploration") || maker === "proof") &&
+      (game.includes("nier") || name.includes("nier")) &&
+      (!scale || scale === "1:7"))
+  )
+    return "proof-2b";
+  if (editionSuggestion(p)) return "";
   if (
     model === "sem02" ||
     p.barcode === "4988601353359" ||
@@ -190,7 +221,7 @@ export function exampleArt(p: Partial<Piece>) {
 // Only exact editions get automatic artwork. Generic character names can
 // still be reviewed as suggestions without changing the displayed photo.
 function gallery(key: string) {
-  return key === "marin-12232" || key === "sem-02"
+  return key === "marin-12232" || key === "sem-02" || key === "proof-2b"
     ? [key, key + "-2", key + "-3"]
     : key
       ? [key]
@@ -212,12 +243,23 @@ export function matchingExamples(piece: Partial<Piece>, online: Suggestion[]) {
     const id = exampleArt(s);
     if (online.some((hit) => productPhotos(hit).includes(id))) return false;
     if (key) return id === key;
+    if (editionSuggestion(piece)) return s === exploration;
+    if (
+      (name === "2b" || name === "yorhano2typeb") &&
+      !piece.model &&
+      !piece.barcode &&
+      (id === "proof-2b" || id === "sem-02")
+    ) {
+      return (
+        (!piece.scale || piece.scale.replace("/", ":") === s.scale) &&
+        (!piece.heightCm || Number(piece.heightCm) === Number(s.heightCm))
+      );
+    }
     if (piece.model || piece.scale || piece.heightCm || piece.barcode)
       return false;
     return (
-      ((name === "marinkitagawa" || name === "marinkitagawaswimsuitver") &&
-        id === "marin-12232") ||
-      ((name === "2b" || name === "yorhano2typeb") && id === "sem-02")
+      (name === "marinkitagawa" || name === "marinkitagawaswimsuitver") &&
+      id === "marin-12232"
     );
   });
 }
@@ -319,6 +361,11 @@ export function matchDetails(p: Piece, hit: Suggestion) {
     if (value) Object.assign(next, { [key]: value });
   }
   if (hit.box !== undefined) next.box = hit.box;
+  if (hit === exploration && editionSuggestion(p)) {
+    next.model = "";
+    next.catalogArt = undefined;
+    next.estimate = undefined;
+  }
   return next;
 }
 
@@ -342,6 +389,14 @@ export async function searchPiece(
     condition,
     currency,
   } = p;
+  if (editionSuggestion(p))
+    return {
+      online: [] as Suggestion[],
+      catalog: [] as Suggestion[],
+      question: "",
+      message:
+        "The model and scale disagree. Check the edition before estimating a price.",
+    };
   const code = digits(p.barcode);
   const exact = !prediction && validProductCode(code) && !p.box;
   const q = prediction?.search || [name, model].filter(Boolean).join(" ");
@@ -405,7 +460,7 @@ export async function searchPiece(
 
 export const official = (art: string) =>
   ["monolith", "stalker", "steelbook", "frieren"].includes(art) ||
-  /^(marin-12232|sem-02)(-[23])?$/.test(art) ||
+  /^(marin-12232|sem-02|proof-2b)(-[23])?$/.test(art) ||
   art.startsWith(
     "https://www.prime1studio.com/on/demandware.static/-/Sites-p1s-master-catalog/",
   ) ||
@@ -430,11 +485,15 @@ export function PhotoChoice({
   previewOnly?: boolean;
   choose: (key?: string, skipCrop?: boolean) => void;
 }) {
+  const possible = editionSuggestion(piece);
   const art = [
     ...new Set(
-      [...productPhotos(piece), ...options, piece.catalogArt].filter(
-        (s): s is string => !!s,
-      ),
+      [
+        ...productPhotos(piece),
+        ...(possible ? productPhotos(possible) : []),
+        ...options,
+        piece.catalogArt,
+      ].filter((s): s is string => !!s),
     ),
   ];
   const [unavailable, setUnavailable] = useState<string[]>([]);

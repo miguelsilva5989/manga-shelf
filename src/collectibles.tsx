@@ -10,6 +10,7 @@ import {
   artURL,
   productPhotos,
   matchingExamples,
+  editionSuggestion,
   height,
   currencies,
   money,
@@ -514,6 +515,7 @@ function Details({
   const p = item.details;
   const [preview, setPreview] = useState(p.catalogArt);
   const displayed = { ...p, catalogArt: preview };
+  const possible = editionSuggestion(p);
   const rows = [
     ["Game or series", p.franchise],
     ["Edition / set", p.edition],
@@ -540,7 +542,32 @@ function Details({
             previewOnly
             choose={setPreview}
           />
-          {preview && preview !== p.catalogArt && (
+          {possible && (
+            <div className="piece-correction">
+              <p>
+                {t(
+                  "The model and scale disagree. Check the edition before estimating a price.",
+                )}
+              </p>
+              <a href={possible.source} target="_blank" rel="noreferrer">
+                PROOF · 2B Exploration · 1/7 · 31 cm
+              </a>
+              <button
+                onClick={() =>
+                  edit({
+                    ...matchDetails(p, possible),
+                    catalogArt:
+                      preview && productPhotos(possible).includes(preview)
+                        ? preview
+                        : undefined,
+                  })
+                }
+              >
+                {t("Use details")}
+              </button>
+            </div>
+          )}
+          {preview && preview !== p.catalogArt && !possible && (
             <button onClick={() => edit(displayed)}>
               {t(
                 official(preview) ? "Use official photo" : "Use catalog photo",

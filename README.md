@@ -98,6 +98,7 @@ The demo uses sample values. The photos come from [Expedition 33](https://www.ex
 | [S.T.A.L.K.E.R. 2](https://support.stalker2.com/en-US/kb/article/10/ultimate-habar-pack---physical-edition) | Stalker Figurine. Edit the set name to match your box. |
 | [Frieren](https://myfigurecollection.net/item/2059185) | Nendoroid #2367, original JAN `4580590178878`. Reissues can use different barcodes. |
 | [Marin Kitagawa, Swimsuit Ver.](https://www.goodsmile.com/en/product/12232/Marin%2BKitagawa%2BSwimsuit%2BVer.) | Good Smile Company, 1/7 scale, 24 cm. Check the scale because other figures share this name. |
+| [2B Exploration](https://www.proof-toy.com/2024/07/04/4582666820582/) | PROOF, 1/7 scale, about 31 cm, JAN `4582666820582`. Look for the steps, railing and Pod 042. |
 | [NieR:Automata 2B](https://www.prime1studio.com/niera-1-4-scale-2b-yorha-no-2-type-b/SEM-02.html) | Prime 1 Studio and Square Enix, model SEM-02, 1/4 scale, 52.2 cm. |
 
 - For a bundle, tick **Shared box barcode**. Open the saved piece and choose **Add another piece from set** to reuse the game, edition, location, status and shared code. Each piece keeps its own photo, condition and price.

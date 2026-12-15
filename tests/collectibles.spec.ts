@@ -702,12 +702,13 @@ test("photo matches show gallery previews next to Use details before and after a
   await page.goto("/#collectibles");
   await page.getByLabel("Add from photo").setInputFiles("tests/oshi.png");
   await page.getByRole("button", { name: "Identify with AI" }).click();
-  for (const [i, key] of ["sem-02", "marin-12232"].entries()) {
+  for (const [i, key] of ["proof-2b", "marin-12232"].entries()) {
     const row = page.locator(".review-row").nth(i);
     await row.locator(".review-offers summary").click();
-    await expect(row.locator(".match-photos img")).toHaveCount(3);
-    await row.getByRole("button", { name: "Use official photo 3" }).click();
-    await row.getByRole("button", { name: "Use details" }).click();
+    await expect(row.locator(".match-photos img")).toHaveCount(i === 0 ? 6 : 3);
+    const match = row.locator(".piece-hit").first();
+    await match.getByRole("button", { name: "Use official photo 3" }).click();
+    await match.getByRole("button", { name: "Use details" }).click();
     await expect(row.locator(".piece-art img")).toHaveAttribute(
       "src",
       "/api/collectibles/art?src=" + key + "-3",
@@ -796,4 +797,50 @@ test("other devices receive individual and group changes without losing a draft"
         { headers },
       );
   }
+});
+
+test("conflicting 2B model and scale suggest Exploration without changing the saved record", async ({
+  page,
+}) => {
+  const details = {
+    name: "Square Enix Masterline NieR:Automata 1/4 Scale - 2B",
+    model: "SEM-02",
+    scale: "1:7",
+    kind: "Statue",
+    barcode: "",
+    manufacturer: "Prime 1 Studio",
+    status: "Owned",
+    currency: "EUR",
+  };
+  await page.route("**/api/collectibles", (r) =>
+    r.fulfill({ json: [{ id: 1, revision: 1, hasPhoto: true, details }] }),
+  );
+  await page.route("**/api/collectibles/*/photo?*", (r) =>
+    r.fulfill({ path: "tests/oshi.png" }),
+  );
+  await page.route("**/api/collectibles/art?*", (r) =>
+    r.fulfill({ path: "tests/isbn.png" }),
+  );
+  await page.goto("/#collectibles");
+  await page.locator(".piece-card").click();
+  const modal = page.getByRole("dialog");
+  await expect(modal.getByText(/model and scale disagree/)).toBeVisible();
+  await expect(modal.locator("img[src*='sem-02']")).toHaveCount(0);
+  await modal.getByRole("button", { name: "Official photo 1" }).click();
+  await expect(modal.locator(".piece-art img")).toHaveAttribute(
+    "src",
+    "/api/collectibles/art?src=proof-2b",
+  );
+  await modal.getByRole("button", { name: "Use details" }).click();
+  await expect(modal.getByLabel("Product ID", { exact: true })).toHaveValue("");
+  await expect(modal.getByLabel("Manufacturer")).toHaveValue("PROOF");
+  await expect(modal.getByLabel("Barcode", { exact: true })).toHaveValue(
+    "4582666820582",
+  );
+  await expect(modal.getByLabel("Height (cm)")).toHaveValue("31");
+  await modal.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".piece-card img")).toHaveAttribute(
+    "src",
+    "/api/collectibles/1/photo?v=1",
+  );
 });

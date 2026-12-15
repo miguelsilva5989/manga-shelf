@@ -253,3 +253,12 @@ dialog.piece-review {
   width: 100%;
   height: 66px;
 }
+.piece-correction {
+  font-size: 14px;
+  margin-top: 12px;
+}
+.piece-correction a {
+  display: block;
+  color: inherit;
+  text-decoration: underline;
+}

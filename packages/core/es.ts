@@ -7,6 +7,7 @@ export default {
   "Discard my photo": "Descartar mi foto",
   "No photo available for this match.": "No hay fotos para esta coincidencia.",
   "Check the example photos and edition before saving.": "Comprueba las fotos de ejemplo y la edición antes de guardar.",
+  "The model and scale disagree. Check the edition before estimating a price.": "El modelo y la escala no coinciden. Verifica la edición antes de estimar el precio.",
   "Preview photos": "Vista previa de fotos",
   "Display photo": "Foto de la ficha",
   "Official photo": "Foto oficial",
