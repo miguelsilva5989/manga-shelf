@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS volumes (
 ALTER TABLE volumes ADD COLUMN IF NOT EXISTS cover bytea;
 ALTER TABLE volumes ADD COLUMN IF NOT EXISTS cover_version bigint NOT NULL DEFAULT 0;
 ALTER TABLE volumes ADD COLUMN IF NOT EXISTS language text NOT NULL DEFAULT '';
+ALTER TABLE volumes ADD COLUMN IF NOT EXISTS binding text NOT NULL DEFAULT '';
 ALTER TABLE volumes ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'Manga';
 CREATE UNIQUE INDEX IF NOT EXISTS volume_translation ON volumes(lower(title),lower(volume),lower(edition),language,kind);
 DROP INDEX IF EXISTS volume_edition;
@@ -58,6 +59,8 @@ WITH editions AS (
 ) `
 
 type Book struct {
+	Binding   string  `json:"binding,omitempty"`
+	Evidence  string  `json:"evidence,omitempty"`
 	Inferred  string  `json:"inferred,omitempty"`
 	Artwork   bool    `json:"artwork,omitempty"`
 	ID        int64   `json:"id,omitempty"`
@@ -92,6 +95,11 @@ var zeros = regexp.MustCompile(`^0+([0-9]+)$`)
 func (b *Book) normalize() bool {
 	if b.Kind == "" {
 		b.Kind = "Manga"
+	}
+	switch b.Binding {
+	case "", "Paperback", "Hardcover", "Deluxe hardcover":
+	default:
+		return false
 	}
 	switch b.Kind {
 	case "Manga", "Manhwa", "Manhua", "Light novel", "Comic", "Other":
@@ -132,7 +140,7 @@ func (s *shelf) save(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback()
 	var added int64
 	for _, b := range books {
-		result, err := tx.ExecContext(ctx, "INSERT INTO volumes(title,volume,edition,isbn,language,kind) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING", b.Title, b.Volume, b.Edition, b.ISBN, b.Language, b.Kind)
+		result, err := tx.ExecContext(ctx, "INSERT INTO volumes(title,volume,edition,isbn,language,kind,binding) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING", b.Title, b.Volume, b.Edition, b.ISBN, b.Language, b.Kind, b.Binding)
 		if err != nil {
 			problem(w, 500, "Import failed. No volumes were added.")
 			return
@@ -169,7 +177,7 @@ func (s *shelf) update(w http.ResponseWriter, r *http.Request) {
 	res, err := s.db.ExecContext(r.Context(), `UPDATE volumes SET
  artwork=CASE WHEN (title,volume,isbn,language,kind)=($1,$2,$4,$6,$7) THEN artwork END,
  artwork_url=CASE WHEN (title,volume,isbn,language,kind)=($1,$2,$4,$6,$7) THEN artwork_url END,
- next_lookup=NULL,title=$1,volume=$2,edition=$3,isbn=$4,language=$6,kind=$7 WHERE id=$5`, b.Title, b.Volume, b.Edition, b.ISBN, id, b.Language, b.Kind)
+ next_lookup=NULL,title=$1,volume=$2,edition=$3,isbn=$4,language=$6,kind=$7,binding=$8 WHERE id=$5`, b.Title, b.Volume, b.Edition, b.ISBN, id, b.Language, b.Kind, b.Binding)
 	if err != nil {
 		var pg *pgconn.PgError
 		if errors.As(err, &pg) && pg.Code == "23505" {

@@ -37,6 +37,8 @@ export type Report = {
   releases: Release[];
 };
 export type Book = {
+  binding?: string;
+  evidence?: string;
   language?: string;
   kind?: string;
   label?: string;
@@ -221,6 +223,7 @@ export function matchScan(scan: Book, library: Collection[]): Book {
   const { first } = matches[0];
   return {
     ...scan,
+    binding: scan.binding || first.binding,
     title: first.title,
     edition: first.inferred || first.edition,
     language: first.language,

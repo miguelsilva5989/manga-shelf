@@ -453,7 +453,12 @@ function VolumeDetails({
         <div>
           <h3>{book.title}</h3>
           <p>
-            {[languages[book.language || ""], book.kind, book.label]
+            {[
+              languages[book.language || ""],
+              book.kind,
+              book.binding,
+              book.label,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </p>
@@ -565,6 +570,7 @@ function Series({
     edition: first.inferred || first.edition,
     language: first.language,
     kind: first.kind,
+    binding: first.binding,
     volume: String(number),
     isbn,
   });

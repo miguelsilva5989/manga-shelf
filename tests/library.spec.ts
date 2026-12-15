@@ -757,3 +757,50 @@ test("photo review reconciles a verified subtitle and imprint without crossing l
   await expect(fields.last()).toHaveValue("Orchard");
   await expect(page.getByText(/Matched an existing series/)).toHaveCount(1);
 });
+
+test("changing provider clears prior key and model, and sends the selected configuration", async ({
+  page,
+}) => {
+  await page.route("**/api/scan", (route) => {
+    const headers = route.request().headers();
+    expect(headers["x-scan-provider"]).toBe("openrouter");
+    expect(headers["x-scan-key"]).toBe("test-router");
+    expect(headers["x-scan-model"]).toBe("vendor/vision");
+    expect(headers["x-openai-key"]).toBeUndefined();
+    return route.fulfill({
+      json: [
+        {
+          title: "Orchard Deluxe",
+          volume: "1",
+          edition: "Print",
+          language: "en",
+          binding: "Deluxe hardcover",
+          evidence: "Rigid boards and foil lettering",
+          isbn: "",
+        },
+      ],
+    });
+  });
+  await page.goto("/");
+  await page.getByLabel("Scan settings").click();
+  await page.getByLabel(/OpenAI API key/).fill("test-only");
+  await page.getByLabel("Model ID").fill("model-a");
+  await page.getByLabel("AI provider").selectOption("openrouter");
+  await expect(page.getByLabel("Model ID")).toHaveValue("");
+  await expect(page.getByLabel(/OpenRouter API key/)).toHaveValue("");
+  await page.getByLabel(/OpenRouter API key/).fill("test-router");
+  await page.getByLabel("Model ID").fill("vendor/vision");
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: /Scan bookshelf/ }).click();
+  await page
+    .locator("dialog input[type=file]")
+    .last()
+    .setInputFiles("public/192.png");
+  await page.getByRole("button", { name: "Analyze photo" }).click();
+  await expect(page.getByLabel("Book format")).toHaveValue("Deluxe hardcover");
+  await expect(page.getByText(/Rigid boards/)).toBeVisible();
+  await page.getByLabel("Book format").selectOption("Paperback");
+  await expect(page.getByLabel("Series", { exact: true })).toHaveValue(
+    "Orchard",
+  );
+});

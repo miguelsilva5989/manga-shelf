@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: shelf
+      POSTGRES_USER: shelf
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - library:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shelf", "-d", "shelf"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [database]
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      APP_NAME: Manga Shelf
+      APP_KEY: ${APP_KEY:?Set APP_KEY in .env}
+      APP_URL: https://${SHELF_HOST:-localhost}
+      SHELF_HOST: ${SHELF_HOST:-localhost}
+      SHELF_DB: postgres://shelf:${DB_PASSWORD:?required}@db/shelf?sslmode=disable
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+    ports:
+      - "127.0.0.1:${SHELF_PORT:-7480}:7480"
+    networks: [default, database]
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "--header=Host: ${SHELF_HOST:-localhost}", "http://127.0.0.1:7480/"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+      - /app/storage:rw,noexec,nosuid,size=16m,uid=65532,gid=65532
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+networks:
+  database:
+    internal: true
+volumes:
+  library:

@@ -22,6 +22,7 @@ import (
 var languages = map[string]string{"en": "eng", "es": "spa", "ja": "jpn", "fr": "fre", "de": "ger", "it": "ita", "pt": "por", "ca": "cat", "ko": "kor", "zh": "chi", "nl": "dut", "pl": "pol", "ru": "rus"}
 
 type Release struct {
+	hardcover bool
 	Number    int    `json:"number"`
 	Published bool   `json:"published,omitempty"`
 	Date      string `json:"date"`
@@ -63,7 +64,7 @@ func capture(re *regexp.Regexp, html string) string {
 func product(source, html string, entry Release) (Release, bool) {
 	switch source {
 	case distributor:
-		return paperbackProduct(html, entry)
+		return printProduct(html, entry)
 	case "Yen Press":
 		return yenProduct(html, entry)
 	}

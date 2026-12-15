@@ -1,12 +1,45 @@
 # Manga Shelf
 
-A single-library manga tracker built with Laravel Go 0.3, Inertia, React, TypeScript, PostgreSQL and ZXing WebAssembly. Go serves the initial Inertia page and a small set of same-origin JSON endpoints. PostgreSQL lives under `.local/postgres` by default, using a private Unix socket without a TCP listener. Keep this folder private and backed up. The local development library and the home server library use separate databases.
+Track your manga by series, edition and language. Scan a barcode with your phone, photograph a bookshelf, or enter a volume by hand. Manga Shelf checks publisher catalogs to show which released books you still need.
+
+[Self-host with Docker](docs/self-hosting.md) · [Run locally](#run-locally) · [Configure AI](#ai-settings)
+
+![Manga Shelf in dark mode showing a six-series demo collection](docs/screenshots/library.png)
+
+## Start with Docker
+
+From a fresh checkout, use Bash with Docker Compose v2 and OpenSSL installed.
+
+```bash
+./docker/init.sh
+docker compose -f compose.yaml -f compose.https.yaml up -d --build --wait
+read -rs -p 'Choose a password with at least 12 characters: ' shelf_password
+printf '\n'
+printf '%s' "$shelf_password" | docker compose exec -T app /app/manga-shelf set-password reader
+unset shelf_password
+```
+
+[Trust the local HTTPS certificate](docs/self-hosting.md#start-with-local-https) and open [https://localhost](https://localhost). Sign in as `reader`. The [self-hosting guide](docs/self-hosting.md) covers LAN access, your own reverse proxy, changing the password, upgrades and backups. An AI key is optional.
 
 ## Your library
 
-The sun and moon switch changes the theme for the current browser. The first visit follows the device preference. The day and night scenes use original artwork with SVG layers. Motion is disabled when the device requests reduced motion. Tap a series to expand or close the collection. Select a numbered spine or an owned cover to open volume details. Use the arrows to browse owned volumes. The +N button opens the full list. The library opens with a compact header. Use the expand icon on the scene to show the full banner and **Collapse** to put it away. The grouping and sorting icons, **Card size** slider and layout buttons remember your choices in this browser. At the two smallest sizes, tap a volume to reveal its controls. Use the cover gallery or detailed cards, sort the books and tap a shelf heading to fold it away. **Organize** sets the type, language and custom shelf for the whole edition.
+- Tap a series to expand its collection. Select a numbered spine or cover for volume details. Use the arrows to browse owned books. **+N** reveals the full list.
+- Switch between gallery and detailed cards. Adjust **Card size** to fit more books per row. In compact layouts, tap the volume number to reveal its controls.
+- Group by type, language, publisher or custom shelf. Use **Organize** to change the language, type or shelf for an edition.
+- The compact header expands to a day or night illustration. Theme, layout and size preferences stay in your browser.
+
+![Detailed cards with miniature book spines](docs/screenshots/cards.png)
+
+<p align="center">
+  <img src="docs/screenshots/phone.png" width="300" alt="Compact gallery on a phone">
+  <img src="docs/screenshots/volume.png" width="300" alt="Browsing volume details on a phone">
+</p>
+
+The screenshots use sample data. Cover art shown in the demo comes from the [VIZ catalog](https://www.viz.com/manga-books) and belongs to the respective rights holders.
 
 ## Run locally
+
+Built with Laravel Go, Inertia, React, TypeScript, PostgreSQL and ZXing WebAssembly. The development server keeps its own database under `.local/postgres` and uses a private Unix socket.
 
 Requires Go 1.27.5+, Bun, OpenSSL and PostgreSQL tools (initdb and pg_ctl). From this directory as a regular user, run
 
@@ -17,7 +50,7 @@ bun dev
 
 Open [Manga Shelf](http://127.0.0.1:7480/). The desktop listener only accepts local connections. Restart it with `bun dev` after rebuilding or changing server settings. Stop the local database with `pg_ctl -D "$PWD/.local/postgres" stop` after stopping the app. To use an existing dedicated PostgreSQL database instead, set `SHELF_DB` to its pgx connection string before startup. The app creates its volumes table and unique indexes at startup.
 
-## Self-hosting
+## Hosting without Docker
 
 A hosted instance uses one shared library and one account. Supply a dedicated PostgreSQL connection string in `SHELF_DB`, a stable application key in `APP_KEY` (a `base64:` prefix followed by 32 random bytes encoded in base64), and the hostname in `SHELF_HOST`. Build with `bun run build` and `go build -o manga-shelf .`. Set the initial password by running `./manga-shelf set-password USERNAME` with the password supplied on standard input. Run `./manga-shelf` from the directory containing `public/`.
 
@@ -26,23 +59,41 @@ Setting `SHELF_HOST` enables sign-in and binds HTTP to all interfaces on port 74
 ## Scan a book
 
 - **Scan barcode** reads EAN-13 in the browser from the live camera or a photo. You can type the ISBN too. The scanner checks for an exact ISBN locally, then sends only the ISBN to Open Library and optionally Google Books. Catalog data can be incomplete. Confirm or correct the series, volume and edition.
-- **Edit volume → Scan ISBN** fills just the ISBN from a camera or a barcode photo. For printed digits, choose **Read printed ISBN from photo with AI** and then **Analyze photo**. This sends the photo to OpenAI using the same settings as a bookshelf scan. Check the number before tapping **Save changes**.
-- **Scan bookshelf** accepts a camera picture or file. Take a straight-on, well-lit photo of a short row with readable numbers. The browser resizes the image and re-encodes it as JPEG. Only **Analyze photo** submits the image to the Go app and OpenAI. The app uses the Responses API with storage disabled and does not persist images. OpenAI usage and data policies apply. Check every suggestion, add missed spines and save the selected rows. Uncertain matches start unchecked.
+- **Edit volume → Scan ISBN** fills just the ISBN from a camera or a barcode photo. For printed digits, choose **Read printed ISBN from photo with AI** and then **Analyze photo**. This sends the photo to your selected provider using the same settings as a bookshelf scan. Check the number before tapping **Save changes**.
+- **Scan bookshelf** accepts a camera picture or file. Take a straight-on, well-lit photo of a short row with readable numbers. The browser resizes the image and re-encodes it as JPEG. Only **Analyze photo** submits the image to the Go app and the selected provider. The app does not persist scan photos. The model uses visible clues such as spine height, thickness, lettering and binding to suggest the book format. Check its suggestion against the book, particularly when standard and Deluxe editions both have hard covers. Check every suggestion, add missed spines and save the selected rows. Uncertain matches start unchecked.
 - **Add manually** works without a catalog or AI key. Open a series to edit or remove a saved volume. Each ISBN is unique. The series title, edition, language, type and volume number together must also be unique. Keep the same edition label across a translation.
 
 ## Covers and release checks
 
-The server downloads jackets to PostgreSQL automatically, first using release listings or ISBNs. For photos with no ISBN it sends the title and language to Open Library and looks for the same volume number. Unspecified language uses an English artwork suggestion only. Unmatched covers retry every 12 hours. A missing publisher can be grouped with a single matching edition when the volume fits directly between two neighbors. This leaves saved publisher data unchanged. For missing or incorrect art, expand a collection and use the photo button under a volume. The browser resizes the photo, and the server saves a JPEG in PostgreSQL. **Reset cover** deletes that photo. No cover photos go to OpenAI.
+The server downloads jackets to PostgreSQL automatically, first using release listings or ISBNs. For photos with no ISBN it sends the title and language to Open Library and looks for the same volume number. Unspecified language uses an English artwork suggestion only. Unmatched covers retry after ten minutes and then every 12 hours. A missing publisher can be grouped with a single matching edition when the volume fits directly between two neighbors. This leaves saved publisher data unchanged. For missing or incorrect art, expand a collection and use the photo button under a volume. The browser resizes the photo, and the server saves a JPEG in PostgreSQL. **Reset cover** deletes that photo. Custom cover uploads stay on your server.
 
-The server automatically checks numbered series with a saved language, then refreshes successful reports daily. Partial reports retry after an hour and failed lookups after six hours. **Check releases** also runs a manual check. Sources include VIZ, Yen Press, selected English series distributed by Penguin Random House, Norma Editorial and Ivrea Spain. Ivrea listings can confirm published volumes without individual release dates or ISBNs. Other editions can match Open Library by language, publisher, title and physical format. These requests send title and language to the catalog service. Use the exact title on the book and set its language. Limited catalogs, variant names, special editions and omnibus numbering may prevent a match. Long series may need another check to finish.
+The server automatically checks numbered series with a saved language, then refreshes successful reports daily. Partial reports retry after an hour and failed lookups after six hours. **Check releases** also runs a manual check. Sources include VIZ, Yen Press, selected English series distributed by Penguin Random House, Norma Editorial and Ivrea Spain. Ivrea listings can confirm published volumes without individual release dates or ISBNs. Other editions can match Open Library by language, publisher, title and physical format. These requests send title and language to the catalog service. Use the exact title on the book and set its language. Limited catalogs, variant names, special editions and omnibus numbering may prevent a match. Long series may need another check to finish. The Dark Horse Deluxe lists for Berserk and Hellsing use individual publisher records and need a catalog update for any new releases.
 
 The overview counts published volumes verified as of the last successful check. Tap a missing number to review the ISBN before adding it. Future listings stay separate. Possible gaps are unverified numbers below the highest owned volume, up to 2500. The shelf filter includes these so you can investigate them. Reports are shared across devices. **Add all previous** previews the gaps below your highest owned number in this edition. Confirm only if you own them. It skips announced future volumes, fills known ISBNs and leaves unverified numbers without an ISBN.
 
 ## AI settings
 
-Set `OPENAI_API_KEY` in the server environment, or set `OPENAI_KEY_FILE` to a trusted dotenv file containing that variable. The process reads the key at startup. An optional ignored, owner-only `.local/settings` file may contain shell assignments for these variables, `OPENAI_MODEL` (default `gpt-6.3-astra` with low reasoning effort and high image detail) and `SHELF_LAN_IP`. Only use a settings file you control. Never put secrets in frontend variables.
+Barcode scanning, manual entry and catalog checks work without AI. For shelf photos and printed ISBN recognition, open **Scan settings**. Select a provider, type the model ID exactly as listed in your provider account, and supply a personal key if the server has none. Pick a model that supports **image input and structured JSON**.
 
-The settings button lets you override the server key. A personal key stays in the current tab's React state until cleared or reloaded. It is sent with analysis requests to this local server, which uses it for the OpenAI request. There is no separate AI key verification charge. Scans can incur API fees.
+| Provider | `AI_PROVIDER` | Model setting | Key setting |
+| --- | --- | --- | --- |
+| [OpenAI Responses](https://platform.openai.com/docs/api-reference/responses) | `openai` | `OPENAI_MODEL` | `OPENAI_API_KEY` |
+| [Google Gemini](https://ai.google.dev/gemini-api/docs/openai) | `gemini` | `GEMINI_MODEL` | `GEMINI_API_KEY` |
+| [OpenRouter](https://openrouter.ai/docs/guides/features/structured-outputs) | `openrouter` | `OPENROUTER_MODEL` | `OPENROUTER_API_KEY` |
+
+For example, to change the server default to OpenRouter, set the following in your private `.env`. Replace the placeholder with the full provider/model identifier. Leave the key blank for users to enter their own.
+
+```dotenv
+AI_PROVIDER=openrouter
+OPENROUTER_MODEL=vendor/model-id
+OPENROUTER_API_KEY=
+```
+
+Run `docker compose up -d --no-deps --force-recreate app` to apply the change. With `bun dev`, export the same variables in your shell or use a trusted owner-only `.local/settings` shell file and restart. For direct binary deployments, each provider also supports a `*_KEY_FILE` pointing to a dotenv file that defines that provider's key, such as `GEMINI_KEY_FILE` containing `GEMINI_API_KEY`.
+
+OpenAI is the default, with `gpt-6.3-astra` and low reasoning effort. Override the ID if your account uses a different model. Gemini and OpenRouter require an explicit model ID. Overrides in the browser last for this tab until reload. Switching provider clears the previous override and key. Each provider has a separate server credential.
+
+Only **Analyze photo** sends an image and your optional key to the server for recognition. The server calls the selected provider. Provider usage fees and data policies apply. OpenAI requests set `store` to false. Never commit your credentials.
 
 ## Pair a phone with the local development server
 

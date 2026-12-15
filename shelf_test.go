@@ -92,3 +92,11 @@ func TestParenthesizedVolume(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestBindingClues(t *testing.T) {
+	const input = `{"status":"completed","output":[{"content":[{"type":"output_text","text":"{\"books\":[{\"title\":\"Berserk\",\"language\":\"en\",\"edition\":\"Dark Horse\",\"binding\":\"Hardcover\",\"evidence\":\"Oversized black boards, red title and embossed brand\"},{\"title\":\"Vinland Saga\",\"binding\":\"Hardcover\"},{\"title\":\"Hellsing\"}]}"}]}]}`
+	books, err := readVision(strings.NewReader(input))
+	if err != nil || len(books) != 3 || books[0].Title != "Berserk Deluxe" || books[0].Binding != "Deluxe hardcover" || books[1].Title != "Vinland Saga" || !books[2].Uncertain {
+		t.Fatal(books, err)
+	}
+}

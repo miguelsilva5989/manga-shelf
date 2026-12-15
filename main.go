@@ -13,7 +13,7 @@ import (
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"github.com/joho/godotenv"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
@@ -26,10 +26,11 @@ import (
 var pages embed.FS
 
 type shelf struct {
-	db       *sql.DB
-	key      string
-	scanning chan struct{}
-	pairing  phoneAccess
+	db              *sql.DB
+	defaultProvider string
+	providers       map[string]provider
+	scanning        chan struct{}
+	pairing         phoneAccess
 }
 
 func main() {
@@ -44,16 +45,9 @@ func main() {
 		return
 	}
 	account := &account{db: db}
-	key := os.Getenv("OPENAI_API_KEY")
-	if path := os.Getenv("OPENAI_KEY_FILE"); key == "" && path != "" {
-		values, err := godotenv.Read(path)
-		if err != nil {
-			log.Print("Could not load OpenAI key file")
-		} else {
-			key = values["OPENAI_API_KEY"]
-		}
-	}
-	s := &shelf{db: db, key: strings.TrimSpace(key), scanning: make(chan struct{}, 1)}
+	selected, all, err := providers()
+	must(err)
+	s := &shelf{db: db, defaultProvider: selected, providers: all, scanning: make(chan struct{}, 1)}
 	host := os.Getenv("SHELF_HOST")
 	hosted := host != ""
 	addr := "127.0.0.1:7480"
@@ -89,7 +83,7 @@ func main() {
 					return web.Fail(err)
 				}
 				return inertia.Render("Library", inertia.Props{
-					"books": books, "hasKey": s.key != "",
+					"books": books, "providers": s.providers, "defaultProvider": s.defaultProvider,
 					"username": username, "hosted": hosted, "desktop": !hosted && req.TLS == nil,
 				})
 			})
@@ -173,7 +167,7 @@ func (s *shelf) library(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, b)
 }
 func (s *shelf) list(ctx context.Context) ([]Book, error) {
-	rows, err := s.db.QueryContext(ctx, groupedBooks+`SELECT id,v.title,volume,v.edition,coalesce(nullif(g.effective,v.edition),''),isbn,v.language,v.kind,coalesce(c.label,''),CASE WHEN v.cover IS NOT NULL THEN v.cover_version ELSE 0 END,v.artwork IS NOT NULL,
+	rows, err := s.db.QueryContext(ctx, groupedBooks+`SELECT id,v.title,volume,v.edition,coalesce(nullif(g.effective,v.edition),''),isbn,v.language,v.kind,v.binding,coalesce(c.label,''),CASE WHEN v.cover IS NOT NULL THEN v.cover_version ELSE 0 END,v.artwork IS NOT NULL,
  CASE WHEN row_number() OVER (PARTITION BY lower(v.title),lower(g.effective),v.language,v.kind ORDER BY id DESC)=1 THEN c.report END
  FROM volumes v JOIN grouped g USING (id) LEFT JOIN collections c ON (lower(v.title),lower(g.effective),v.language,v.kind)=(c.title,c.edition,c.language,c.kind) ORDER BY id DESC`)
 	if err != nil {
@@ -184,7 +178,7 @@ func (s *shelf) list(ctx context.Context) ([]Book, error) {
 	for rows.Next() {
 		var b Book
 		var data []byte
-		if err := rows.Scan(&b.ID, &b.Title, &b.Volume, &b.Edition, &b.Inferred, &b.ISBN, &b.Language, &b.Kind, &b.Label, &b.Cover, &b.Artwork, &data); err != nil {
+		if err := rows.Scan(&b.ID, &b.Title, &b.Volume, &b.Edition, &b.Inferred, &b.ISBN, &b.Language, &b.Kind, &b.Binding, &b.Label, &b.Cover, &b.Artwork, &data); err != nil {
 			return nil, err
 		}
 		if len(data) > 0 {

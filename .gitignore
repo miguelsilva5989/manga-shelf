@@ -15,3 +15,7 @@ test-results/
 *.sql
 *.log
 /manga-shelf
+
+!/.env.example
+
+*.crt

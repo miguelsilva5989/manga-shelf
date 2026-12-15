@@ -16,20 +16,20 @@ const distributor = "Penguin Random House"
 
 var yenDate = regexp.MustCompile(`Release Date</span>\s*<p class="info">([^<]+)</p>`)
 var yenCover = regexp.MustCompile(`src="(https://images\.yenpress\.com/imgs/[0-9]{13}\.jpg[^"]*)" alt="series cover"`)
-var prhBook = regexp.MustCompile(`(?s)<div class="book" [^>]*ttl="([^"]+)" data-isbn="([0-9]{13})" data-format="Paperback"[^>]*>\s*<div class="img">\s*<a href="(/books/\d+/[a-z0-9-]+/)"`)
-var paperback = regexp.MustCompile(`/([0-9]{13})/","bookFormat":"https://schema.org/Paperback","datePublished":"([0-9-]+)"`)
+var prhBook = regexp.MustCompile(`(?s)<div class="book" [^>]*ttl="([^"]+)" data-isbn="([0-9]{13})" data-format="(Paperback|Hardcover)"[^>]*>\s*<div class="img">\s*<a href="(/books/\d+/[a-z0-9-]+/)"`)
+var printListing = regexp.MustCompile(`/([0-9]{13})/","bookFormat":"https://schema.org/(Paperback|Hardcover)","datePublished":"([0-9-]+)"`)
 
-func paperbackProduct(page string, entry Release) (Release, bool) {
-	for _, m := range paperback.FindAllStringSubmatch(strings.ReplaceAll(page, `\/`, "/"), -1) {
-		if entry.ISBN != "" && entry.ISBN != m[1] {
+func printProduct(page string, entry Release) (Release, bool) {
+	for _, m := range printListing.FindAllStringSubmatch(strings.ReplaceAll(page, `\/`, "/"), -1) {
+		if (m[2] == "Hardcover") != entry.hardcover || (entry.ISBN != "" && entry.ISBN != m[1]) {
 			continue
 		}
-		_, err := time.Parse(time.DateOnly, m[2])
+		_, err := time.Parse(time.DateOnly, m[3])
 		if err != nil || !validISBN(m[1]) {
 			continue
 		}
 		entry.ISBN = m[1]
-		entry.Date = m[2]
+		entry.Date = m[3]
 		entry.Cover = "https://images.penguinrandomhouse.com/cover/700jpg/" + entry.ISBN
 		return entry, true
 	}
@@ -59,13 +59,19 @@ func yenEntries(title, page string) []Release {
 }
 func prhEntries(title, page string) []Release {
 	result := []Release{}
+	seen := map[int]bool{}
+	hardcover := strings.HasSuffix(title, "-deluxe")
 	for _, m := range prhBook.FindAllStringSubmatch(page, -1) {
 		parts := coverSuffix.FindStringSubmatch(html.UnescapeString(m[1]))
 		if parts == nil || slug(parts[1]) != title {
 			continue
 		}
 		n, _ := strconv.Atoi(parts[2])
-		result = append(result, Release{Number: n, ISBN: m[2], URL: prh + m[3]})
+		if seen[n] || (m[3] == "Hardcover") != hardcover {
+			continue
+		}
+		seen[n] = true
+		result = append(result, Release{Number: n, ISBN: m[2], URL: prh + m[4], hardcover: hardcover})
 	}
 	return result
 }
@@ -76,11 +82,17 @@ func distributedBooks(ctx context.Context, title, edition string) (string, []Rel
 	var address string
 	var entries []Release
 	switch title {
-	case "hellsing-deluxe", "hellsing-deluxe-edition":
+	case "vinland-saga-deluxe", "vinland-saga-deluxe-edition":
+		if edition != "" && !strings.HasPrefix(edition, "kodansha") {
+			return "", nil
+		}
+		title = "vinland-saga-deluxe"
+		address = prh + "/series/VSD/vinland-saga-deluxe/"
+	case "berserk-deluxe", "berserk-deluxe-edition", "hellsing-deluxe", "hellsing-deluxe-edition":
 		if edition != "" && !strings.HasPrefix(edition, "dark-horse") {
 			return "", nil
 		}
-		entries = hellsingDeluxe()
+		entries = darkHorseDeluxe(title)
 		return entries[0].URL, entries
 	case "my-dress-up-darling":
 		if edition != "" && !strings.HasPrefix(edition, "square-enix") && edition != "seinen-manga" {
@@ -126,11 +138,31 @@ func distributedBooks(ctx context.Context, title, edition string) (string, []Rel
 }
 
 // The completed Deluxe hardcovers use different numbering from the paperbacks.
-func hellsingDeluxe() []Release {
+func darkHorseDeluxe(title string) []Release {
 	entries := []Release{
 		{Number: 1, Date: "2020-07-14", ISBN: "9781506715537"},
 		{Number: 2, Date: "2020-11-24", ISBN: "9781506720012"},
 		{Number: 3, Date: "2021-06-15", ISBN: "9781506720029"},
+	}
+	if strings.HasPrefix(title, "berserk-") {
+		// The distributor's Berserk series index lists the standard paperbacks.
+		// These are the individually listed hardcover editions.
+		entries = []Release{
+			{Number: 1, ISBN: "9781506711980", Date: "2019-03-26"},
+			{Number: 2, ISBN: "9781506711997", Date: "2019-07-09"},
+			{Number: 3, ISBN: "9781506712000", Date: "2019-11-05"},
+			{Number: 4, ISBN: "9781506715216", Date: "2020-03-10"},
+			{Number: 5, ISBN: "9781506715223", Date: "2020-07-07"},
+			{Number: 6, ISBN: "9781506715230", Date: "2020-11-24"},
+			{Number: 7, ISBN: "9781506717906", Date: "2021-03-09"},
+			{Number: 8, ISBN: "9781506717913", Date: "2021-08-31"},
+			{Number: 9, ISBN: "9781506717920", Date: "2021-11-23"},
+			{Number: 10, ISBN: "9781506727547", Date: "2022-03-08"},
+			{Number: 11, ISBN: "9781506727554", Date: "2022-07-26"},
+			{Number: 12, ISBN: "9781506727561", Date: "2022-12-27"},
+			{Number: 13, ISBN: "9781506727578", Date: "2023-03-21"},
+			{Number: 14, ISBN: "9781506741062", Date: "2023-11-21"},
+		}
 	}
 	for i := range entries {
 		entries[i].URL = "https://prhcomics.com/book/?isbn=" + entries[i].ISBN

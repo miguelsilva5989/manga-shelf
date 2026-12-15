@@ -47,7 +47,8 @@ import { Login, Account, ThemeSwitch } from "./account";
 
 type Props = {
   books: Book[];
-  hasKey: boolean;
+  providers: Record<string, { name: string; model: string; hasKey: boolean }>;
+  defaultProvider: string;
   hosted: boolean;
   username: string;
   desktop: boolean;
@@ -92,7 +93,14 @@ const methods = [
   },
 ] as const;
 const count = (n: number, s: string) => n + " " + s + (n === 1 ? "" : "s");
-function Library({ books: initial, hasKey, hosted, desktop, username }: Props) {
+function Library({
+  books: initial,
+  providers,
+  defaultProvider,
+  hosted,
+  desktop,
+  username,
+}: Props) {
   const [overview, setOverview] = usePreference(
     "shelf-overview",
     { compact: true, expanded: true },
@@ -108,6 +116,13 @@ function Library({ books: initial, hasKey, hosted, desktop, username }: Props) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState("");
+  const [provider, setProvider] = useState(defaultProvider);
+  const [model, setModel] = useState("");
+  const {
+    name: providerName,
+    model: serverModel,
+    hasKey,
+  } = providers[provider];
   const [key, setKey] = useState("");
   const [photo, setPhoto] = useState<Blob>();
   const [preview, setPreview] = useState("");
@@ -131,6 +146,7 @@ function Library({ books: initial, hasKey, hosted, desktop, username }: Props) {
             b.edition,
             b.isbn,
             b.kind,
+            b.binding,
             b.label,
             languages[b.language || ""],
           ].join(" "),
@@ -253,7 +269,16 @@ function Library({ books: initial, hasKey, hosted, desktop, username }: Props) {
       const options: RequestInit = {
         method: "POST",
         body: photo,
-        headers: key.trim() ? { "X-OpenAI-Key": key.trim() } : {},
+        headers: {
+          "X-Scan-Provider": provider,
+          ...(model.trim() ? { "X-Scan-Model": model.trim() } : {}),
+          ...(key.trim()
+            ? {
+                [provider === "openai" ? "X-OpenAI-Key" : "X-Scan-Key"]:
+                  key.trim(),
+              }
+            : {}),
+        },
         signal,
       };
       if (mode === "isbnPhoto") {
@@ -338,16 +363,48 @@ function Library({ books: initial, hasKey, hosted, desktop, username }: Props) {
     });
   }
   const keyField = (
-    <label className="field">
-      OpenAI API key {hasKey ? "(optional override)" : ""}
-      <input
-        autoComplete="off"
-        type="password"
-        placeholder={hasKey ? "Using the server key" : "sk-…"}
-        value={key}
-        onChange={(e) => setKey(e.target.value)}
-      />
-    </label>
+    <>
+      <label className="field">
+        AI provider
+        <select
+          value={provider}
+          onChange={(e) => {
+            setProvider(e.target.value);
+            setKey("");
+            setModel("");
+            setError("");
+          }}
+        >
+          {Object.entries(providers).map(([id, p]) => (
+            <option key={id} value={id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        Model ID
+        <input
+          value={model}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder={serverModel || "Enter an image-capable model ID"}
+          maxLength={160}
+          onChange={(e) => setModel(e.target.value)}
+        />
+      </label>
+      <label className="field">
+        {providerName} API key {hasKey ? "(optional override)" : ""}
+        <input
+          autoComplete="off"
+          type="password"
+          placeholder={hasKey ? "Using the server key" : "Paste your API key"}
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+        />
+      </label>
+    </>
   );
   return (
     <>
@@ -610,18 +667,20 @@ function Library({ books: initial, hasKey, hosted, desktop, username }: Props) {
                     />
                   )}
                   <p className="muted">
-                    Only the selected photo goes to OpenAI when you analyze it.
-                    The app removes metadata and does not save the image. API
-                    charges apply.
+                    Only the selected photo goes to {providerName} when you
+                    analyze it. The app removes metadata and does not save the
+                    image. API charges apply.
                   </p>
-                  {!hasKey ? (
+                  {!hasKey || !serverModel ? (
                     keyField
                   ) : (
                     <details>
                       <summary>
                         {key.trim()
-                          ? "Using your own OpenAI key"
-                          : "Using server key · Use your own key"}
+                          ? "Using your own " + providerName + " key"
+                          : "Using " +
+                            providerName +
+                            " · Change provider or key"}
                       </summary>
                       {keyField}
                     </details>
@@ -629,7 +688,10 @@ function Library({ books: initial, hasKey, hosted, desktop, username }: Props) {
                   {photo && (
                     <button
                       className="primary full"
-                      disabled={!hasKey && !key.trim()}
+                      disabled={
+                        (!hasKey && !key.trim()) ||
+                        (!serverModel && !model.trim())
+                      }
                       onClick={analyze}
                     >
                       Analyze photo <ArrowRight />
@@ -751,6 +813,46 @@ function Library({ books: initial, hasKey, hosted, desktop, username }: Props) {
                             }
                           />
                         </label>
+                        <label className="field">
+                          Book format
+                          <select
+                            value={b.binding || ""}
+                            onChange={(e) => {
+                              const binding = e.target.value;
+                              let title = b.title;
+                              if (
+                                binding === "Deluxe hardcover" &&
+                                title.trim() &&
+                                !/\bdeluxe\b/i.test(title)
+                              )
+                                title = title.trim() + " Deluxe";
+                              if (
+                                b.binding === "Deluxe hardcover" &&
+                                binding !== "Deluxe hardcover"
+                              )
+                                title = title.replace(
+                                  /\s+deluxe(?: edition)?$/i,
+                                  "",
+                                );
+                              change(i, {
+                                binding,
+                                title,
+                                evidence: undefined,
+                                matched: false,
+                              });
+                            }}
+                          >
+                            <option value="">Unspecified format</option>
+                            <option>Paperback</option>
+                            <option>Hardcover</option>
+                            <option>Deluxe hardcover</option>
+                          </select>
+                        </label>
+                        {source === "shelf" && b.evidence && (
+                          <p className="format-hint">
+                            Scan clue · {b.evidence}
+                          </p>
+                        )}
                         <Classification
                           book={b}
                           change={(patch) => change(i, patch)}
@@ -862,8 +964,8 @@ function Library({ books: initial, hasKey, hosted, desktop, username }: Props) {
                   </div>
                   <p className="muted">
                     Your optional key is held in this tab until you clear it or
-                    reload. Manga Shelf forwards it to OpenAI only when you
-                    analyze a bookshelf or printed ISBN photo.
+                    reload. Manga Shelf forwards it to {providerName} only when
+                    you analyze a bookshelf or printed ISBN photo.
                   </p>
                   {keyField}
                   <div className="bottom">

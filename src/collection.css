@@ -784,3 +784,9 @@ select:focus-visible {
     font-size: 12px;
   }
 }
+.format-hint {
+  font-size: 13px;
+  color: var(--soft);
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}

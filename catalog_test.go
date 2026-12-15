@@ -120,3 +120,18 @@ func TestDeluxeEdition(t *testing.T) {
 		t.Fatal("mixed paperback and deluxe")
 	}
 }
+
+func TestDeluxeHardcovers(t *testing.T) {
+	list := prhEntries("vinland-saga-deluxe", `<div class="book" ttl="Vinland Saga Deluxe 1" data-isbn="9781646519781" data-format="Hardcover"><div class="img"><a href="/books/735829/vinland-saga-deluxe-1-by-makoto-yukimura/">`)
+	if len(list) != 1 || !list[0].hardcover {
+		t.Fatal(list)
+	}
+	if v, ok := printProduct(`/9781646519781/","bookFormat":"https://schema.org/Hardcover","datePublished":"2024-02-06"`, list[0]); !ok || v.Date != "2024-02-06" {
+		t.Fatal(v, ok)
+	}
+	for _, v := range darkHorseDeluxe("berserk-deluxe") {
+		if !validISBN(v.ISBN) || v.Cover == "" {
+			t.Fatal(v)
+		}
+	}
+}
