@@ -2,7 +2,7 @@
 
 Track your manga by series, edition and language. Scan a barcode with your phone, photograph a bookshelf, or enter a volume by hand. Manga Shelf checks publisher catalogs to show which released books you still need.
 
-[Try the iOS and Android app](docs/mobile.md) · [Self-host with Docker](docs/self-hosting.md) · [Run locally](#run-locally) · [Ask Shelf](#ask-shelf) · [Connect an MCP client](docs/mcp.md) · [Configure AI](#ai-settings)
+[Try the iOS and Android app](docs/mobile.md) · [Self-host with Docker](docs/self-hosting.md) · [Run locally](#run-locally) · [Collectibles](#collectibles) · [Ask Shelf](#ask-shelf) · [Connect an MCP client](docs/mcp.md) · [Configure AI](#ai-settings)
 
 ![Dark mode gallery with the illustrated overview, Manga pinned and six series on the shelf](docs/screenshots/library.png)
 
@@ -83,6 +83,29 @@ Setting `SHELF_HOST` enables sign-in and binds HTTP to all interfaces on port 74
 - **Edit volume → Scan ISBN** fills just the ISBN from a camera or a barcode photo. For printed digits, choose **Read printed ISBN from photo with AI** and then **Analyze photo**. This sends the photo to your selected provider using the same settings as a bookshelf scan. Check the number before tapping **Save changes**.
 - **Scan bookshelf** accepts a camera picture or file. Take a straight-on, well-lit photo of a short row with readable numbers. The browser resizes the image and re-encodes it as JPEG. Only **Analyze photo** submits the image to the Go app and the selected provider. The app does not persist scan photos. The model uses visible clues such as spine height, thickness, lettering and binding to suggest the book format. Check its suggestion against the book, particularly when standard and Deluxe editions both have hard covers. Check every suggestion, add missed spines and save the selected rows. Uncertain matches start unchecked.
 - **Add manually** suggests series from your shelf first. After three characters and a short pause, the server checks the selected language (English by default). English searches use a cached VIZ title list first. For other languages or when there is no strong match, the server sends the title and language to Open Library. If Open Library is slow or finds nothing, the server automatically tries Google Books, then Apple Books using the corresponding storefront. Apple Books suggestions are title hints only. Confirm the printed edition and language before adding. If the catalogs are unavailable, **Try again** keeps your entries. Suggestions include novels, general books and art books. For **The Art of S.T.A.L.K.E.R. 2**, choose **Art book** and **Standalone**. The game number stays in the title. Pick a suggestion to fill editable details. A specific print result can fill the volume and ISBN. For example, search for **Lord of Mysteries** or **The Clown Part 1**. The prefilled ISBN clears if you edit the volume or edition. You can also finish the form without a catalog or AI key. Choose **One-shot** or **Standalone** for an unnumbered book, including during scan review. Open a series to edit or remove a saved volume. Each ISBN is unique. The series title, edition, language, type and volume number together must also be unique. Keep the same edition label across a translation.
+
+## Collectibles
+
+Open **Collectibles → Add collectible** to catalog a figure, statue, whole collector’s edition or an individual piece from a set. A name is enough. Select **Start from an example** for editable suggestions, or type part of a name such as `Expedition 33` or `Stalker 2`. Nothing is added until you save.
+
+![Sample gallery with collectible photos, estimated value and height filters](docs/screenshots/collectibles.png)
+
+The demo uses sample values. The photos come from [Expedition 33](https://www.expedition33.com/collectors-edition), [PLAION](https://hftr-support.plaion.com/en/games/stalker2/article/282-Physical-Game-Editions-and-Bonuses/) and [Alliance Entertainment](https://mediacdn.aent-m.com/prod-img/500/52/4293652-3102616.jpg). Matching examples show these product images automatically when you haven’t uploaded a photo.
+
+| Example | What to record |
+| --- | --- |
+| [Clair Obscur: Expedition 33](https://www.expedition33.com/collectors-edition) | Monolith Music Box Statuette, 20.3 cm. Pick your actual edition, including the Monolith Set if applicable. |
+| [S.T.A.L.K.E.R. 2](https://support.stalker2.com/en-US/kb/article/10/ultimate-habar-pack---physical-edition) | Stalker Figurine. Edit the set name to match your box. |
+| [Frieren](https://myfigurecollection.net/item/2059185) | Nendoroid #2367, original JAN `4580590178878`. Reissues can use different barcodes. |
+
+- For a bundle, tick **Shared box barcode**. Open the saved piece and choose **Add another piece from set** to reuse the game, edition, location, status and shared code. Each piece keeps its own photo, condition and price.
+- **Scan barcode** accepts a camera scan, photo or typed JAN/EAN-13 or UPC-A. Scans and **Look up** send the barcode to UPCitemdb. **Search by name** sends the piece name, which can include a character or product number. Check results before applying them. Selected listings can load a product photo from a supported image host. Coverage varies and [free searches have limits](https://www.upcitemdb.com/wp/docs/main/development/plan/).
+- **Add from photo** lets you review the image and add clues before sending it. **Identify with AI** sends the photo and clues to the provider in Scan settings and searches UPCitemdb with the suggested keywords. If the match is uncertain, enter extra clues such as a marking under the base and run it again. Choose a suggestion to fill the form. Your own photo takes priority.
+- **Find photos & prices** also works by name. With OpenAI configured, both workflows use web search for sources and prices. This sends product details and clues to OpenAI and can incur additional fees. Other providers use the product catalog after identification. Manual entry, barcode and basic name searches work without AI.
+- Check the listing, date, currency and edition before selecting **Use estimate**. Estimates reflect asking prices or dated offers, which may be old. For a shared box, look for a listing for the individual piece. You can enter a value manually. **Purchase price** stays separate. Totals include owned items only, grouped by currency. Avoid counting both a full set and its contents.
+- Combine type and scale filters with minimum and maximum height in centimetres. Both endpoints are included. A height filter excludes pieces with unknown heights. A scale such as 1/7 does not imply a height.
+- Filter by type, ownership, wishlist or preorder. Search by game, character, manufacturer, ID, barcode or location. Choose an existing title in **Game or series** to get a **View books** shortcut.
+- Collectibles have their own wishlist and stay separate from book counts, release checks, book valuation, book exports and offline Store mode. A full PostgreSQL backup includes the pieces and photos.
 
 ## Library tools
 

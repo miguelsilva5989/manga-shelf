@@ -1,29 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import { ScanBarcode, Camera, ImagePlus, SwitchCamera } from "lucide-react";
 import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
+import { t } from "./i18n";
 import { FocusShelf } from "./art";
-import { validCode } from "./books";
+import { validCode, validProductCode } from "./books";
 prepareZXingModule({
   overrides: { locateFile: () => "/build/zxing_reader.wasm" },
 });
 
-async function decode(data: ImageData | File) {
+async function decode(data: ImageData | File, product: boolean) {
   const results = await readBarcodes(data, {
-    formats: ["EAN13"],
+    formats: product ? ["EAN13", "UPCA"] : ["EAN13"],
     tryHarder: true,
     tryRotate: true,
   });
-  return results.find((hit) => validCode(hit.text))?.text;
+  return results.find((hit) =>
+    (product ? validProductCode : validCode)(hit.text),
+  )?.text;
 }
 
 export function Barcode({
   onRead,
   fillOnly = false,
   inventory = false,
+  product = false,
 }: {
   onRead: (v: string) => void;
   fillOnly?: boolean;
   inventory?: boolean;
+  product?: boolean;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState("");
@@ -69,6 +74,7 @@ export function Barcode({
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             const code = await decode(
               ctx.getImageData(0, 0, canvas.width, canvas.height),
+              product,
             );
             if (stopped) return;
             if (code) {
@@ -79,7 +85,11 @@ export function Barcode({
             timer = window.setTimeout(tick, 250);
           } catch {
             stop();
-            setError("Could not decode video. Try a photo or enter an ISBN.");
+            setError(
+              product
+                ? t("Try a barcode photo or enter the digits.")
+                : "Could not decode video. Try a photo or enter an ISBN.",
+            );
           }
         };
         void tick();
@@ -87,26 +97,30 @@ export function Barcode({
         if (!stopped) {
           stop();
           setError(
-            "Camera unavailable. Allow camera access, choose a photo or type the ISBN.",
+            product
+              ? t("Camera unavailable. Choose a photo or enter the digits.")
+              : "Camera unavailable. Allow camera access, choose a photo or type the ISBN.",
           );
         }
       }
     };
     void run();
     return stop;
-  }, [camera, live]);
+  }, [camera, live, product]);
   async function photo(file: File) {
     setLive(false);
     setError("Reading barcode…");
     try {
-      const code = await decode(file);
+      const code = await decode(file, product);
       if (code) {
         onRead(code);
         return;
       }
     } catch {}
     setError(
-      "No ISBN found. Photograph the whole barcode in focus, including the white margins.",
+      product
+        ? t("No barcode found. Include the white margins in the photo.")
+        : "No ISBN found. Photograph the whole barcode in focus, including the white margins.",
     );
   }
   return (
@@ -127,16 +141,22 @@ export function Barcode({
         </button>
       </div>
       <p className="muted">
-        Center the barcode on the back of a volume.{" "}
-        {inventory
-          ? "The ISBN is checked against your shelf."
-          : fillOnly
-            ? "Only the ISBN field will change."
-            : "Only its ISBN is used for online lookup."}
+        {product ? (
+          t("Scan a JAN, EAN or UPC on the piece or its box.")
+        ) : (
+          <>
+            Center the barcode on the back of a volume.{" "}
+            {inventory
+              ? "The ISBN is checked against your shelf."
+              : fillOnly
+                ? "Only the ISBN field will change."
+                : "Only its ISBN is used for online lookup."}
+          </>
+        )}
       </p>
       <label className="btn file">
         <ImagePlus />
-        Choose barcode photo
+        {t("Choose barcode photo")}
         <input
           type="file"
           accept="image/*"
@@ -150,7 +170,9 @@ export function Barcode({
       {!fillOnly && (
         <>
           {" "}
-          <div className="or">or type the ISBN</div>
+          <div className="or">
+            {product ? t("or type the barcode") : "or type the ISBN"}
+          </div>
           <form
             className="inline"
             onSubmit={(e) => {
@@ -159,17 +181,21 @@ export function Barcode({
             }}
           >
             <input
-              aria-label="ISBN"
+              aria-label={product ? t("Barcode") : "ISBN"}
               inputMode="numeric"
-              placeholder="978…"
+              placeholder={product ? "JAN / EAN / UPC" : "978…"}
               value={value}
               onChange={(e) => setValue(e.target.value)}
             />
             <button
               className="primary"
-              disabled={!validCode(value.replace(/[\s-]/g, ""))}
+              disabled={
+                !(product ? validProductCode : validCode)(
+                  value.replace(/[\s-]/g, ""),
+                )
+              }
             >
-              {inventory ? "Check ISBN" : "Look up"}
+              {product ? t("Use code") : inventory ? "Check ISBN" : "Look up"}
             </button>
           </form>
         </>
@@ -178,7 +204,7 @@ export function Barcode({
   );
 }
 
-export async function preparePhoto(file: File, maxSize = 2600) {
+export async function preparePhoto(file: Blob, maxSize = 2600) {
   const image = await createImageBitmap(file);
   try {
     const scale = Math.min(1, maxSize / Math.max(image.width, image.height));

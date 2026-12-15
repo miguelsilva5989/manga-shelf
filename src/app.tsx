@@ -1,3 +1,4 @@
+import { Collectibles } from "./collectibles";
 import { AskShelf } from "./ask-shelf";
 import { AskButton } from "./ask-context";
 import {LanguagePicker, t, useLocale} from "./i18n";
@@ -12,6 +13,7 @@ import { createRoot } from "react-dom/client";
 import { createInertiaApp } from "@inertiajs/react";
 import { QRCodeSVG } from "qrcode.react";
 import {
+  Gem,
   ScanBarcode,
   ArrowRight,
   Check,
@@ -163,6 +165,12 @@ function Library({
   const [showWishlist, setShowWishlist] = useState(false);
   const [discovery, discover] = useState<Book | "all">();
   const [query, setQuery] = useState("");
+  const [displayPieces, setDisplayPieces] = useState(location.hash === "#collectibles");
+  useEffect(() => {
+    const sync = () => setDisplayPieces(location.hash === "#collectibles");
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
   const [filter, setFilter] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [mode, setMode] = useState<Mode>();
@@ -671,6 +679,23 @@ function Library({
         </div>
       </header>
       <main className="shell">
+        <nav className="shelf-switch" aria-label={t("Collection type")}>
+          <a href="#books" aria-current={!displayPieces ? "page" : undefined}><BookOpen />{t("Books")}</a>
+          <a href="#collectibles" aria-current={displayPieces ? "page" : undefined}><Gem />{t("Collectibles")}</a>
+        </nav>
+        {displayPieces ? <Collectibles
+          books={books}
+          currency={valuation.currency}
+          aiHeaders={aiHeaders}
+          provider={providerName}
+          openSeries={(title) => {
+            setFilter(false);
+            setGenre("");
+            setAge("");
+            setQuery(title);
+            location.hash = "books";
+          }}
+        /> : <>
         <div className={"overview " + overview}>
           <section className="hero" aria-label="Collection overview">
             <button
@@ -853,6 +878,7 @@ function Library({
             </div>
           )}
         </section>
+        </>}
       </main>
       {phoneGroup && (
         <VolumeDetails

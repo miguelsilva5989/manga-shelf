@@ -179,13 +179,16 @@ export function group(books: Book[]) {
     };
   });
 }
-export function validCode(code: string) {
+export function validProductCode(code: string) {
   return (
-    /^97[89]\d{10}$/.test(code) &&
-    [...code].reduce((sum, d, i) => sum + Number(d) * (i % 2 ? 3 : 1), 0) %
-      10 ===
-      0
+    /^\d{12,13}$/.test(code) &&
+    /[1-9]/.test(code) &&
+    [...code].reduce((sum, d, i) => sum + Number(d) * ((code.length - i) % 2 ? 1 : 3), 0) % 10 === 0
   );
+}
+
+export function validCode(code: string) {
+  return /^97[89]/.test(code) && code.length === 13 && validProductCode(code);
 }
 
 export type Collection = ReturnType<typeof group>[number];

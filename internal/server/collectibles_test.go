@@ -1,0 +1,88 @@
+package server
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestCollectibleValidation(t *testing.T) {
+	for _, code := range []string{"4580590178878", "036000291452", "0036000291452"} {
+		if !validProductCode(code) {
+			t.Errorf("rejected %s", code)
+		}
+	}
+	for _, code := range []string{"", "0000000000000", "4580590178877", "036000291453", "1234", "abcd590178878"} {
+		if validProductCode(code) {
+			t.Errorf("accepted %s", code)
+		}
+	}
+	c := collectible{Name: " Monolith ", Kind: "Statue", Status: "Owned", Currency: "EUR"}
+	if c.normalize() != nil || c.Name != "Monolith" {
+		t.Fatal("unboxed statue should only require a name and defaults")
+	}
+	c.Box = true
+	c.Barcode = "4580-590 178878"
+	if c.normalize() != nil || c.Barcode != "4580590178878" {
+		t.Fatal("box code")
+	}
+	for _, change := range []func(*collectible){
+		func(c *collectible) { c.Kind = "Book" }, func(c *collectible) { c.Status = "Lost" },
+		func(c *collectible) { c.Price = "-1" }, func(c *collectible) { c.Name = " " },
+		func(c *collectible) { c.Currency = "ZZZ" }, func(c *collectible) { c.Notes = strings.Repeat("a", 2001) },
+		func(c *collectible) { c.Barcode = "1234" },
+	} {
+		bad := c
+		change(&bad)
+		if bad.normalize() == nil {
+			t.Errorf("accepted %+v", bad)
+		}
+	}
+}
+
+func TestProductSearch(t *testing.T) {
+	data := `{"items":[{"ean":"4580590178878","title":"Other"},{"ean":"0036000291452","title":" Model  kit ","brand":"Studio","images":["https://invalid.example/a.png","https://mediacdn.aent-m.com/prod-img/500/52/4293652-3102616.jpg"]}]}`
+	hits, err := parseProducts(strings.NewReader(data), "036000291452")
+	if err != nil || len(hits) != 1 || hits[0].Name != "Model kit" || hits[0].Barcode != "036000291452" || hits[0].Art == "" {
+		t.Fatal(err, hits)
+	}
+	for _, src := range []string{"http://mediacdn.aent-m.com/prod-img/abc.jpg", "https://mediacdn.aent-m.com.evil.example/prod-img/abc.jpg", "https://i5.walmartimages.com/asr/../abc.jpg", "https://m.media-amazon.com/images/bad.svg", "https://localhost/a.jpg"} {
+		if allowedProductArt(src) {
+			t.Error("allowed", src)
+		}
+	}
+}
+
+func TestCollectibleScanSchema(t *testing.T) {
+	for _, name := range []string{"OpenAI", "Google Gemini", "OpenRouter"} {
+		p := provider{Name: name, Model: "vision-test"}
+		payload := p.payload([]byte("image"), "collectible")
+		var format object
+		if name == "OpenAI" {
+			format = payload["text"].(object)["format"].(object)
+		} else {
+			format = payload["response_format"].(object)["json_schema"].(object)
+		}
+		cols := format["schema"].(object)["properties"].(object)
+		if format["name"] != "collectible" || cols["franchise"] == nil || cols["books"] != nil || cols["barcode"] != nil {
+			t.Fatal("unexpected collectible scan format")
+		}
+	}
+}
+
+func TestVerifiedResearchSourcesAndOffers(t *testing.T) {
+	input := `{"status":"completed","output":[{"action":{"sources":[{"url":"https://store.example/piece"},{"url":"https://store.example/box"}]},"results":[{"type":"image_result","image_url":"https://i.ebayimg.com/images/g/test/s-l500.jpg","source_website_url":"https://store.example/piece"}]},{"content":[{"type":"output_text","text":"{\"question\":\"Which base?\",\"matches\":[{\"name\":\"Monolith\",\"kind\":\"Statue\",\"source\":\"https://store.example/piece\",\"price\":\"89.95\",\"currency\":\"EUR\",\"bundle\":false},{\"name\":\"Unknown\",\"kind\":\"Statue\",\"source\":\"https://unverified.example/piece\"},{\"name\":\"Monolith\",\"kind\":\"Statue\",\"source\":\"https://store.example/box\",\"price\":\"300\",\"currency\":\"EUR\",\"bundle\":true}]}"}]}]}`
+	matches, question, err := readResearch(strings.NewReader(input), "Statue")
+	if err != nil || len(matches) != 2 || question != "Which base?" || matches[0].Art == "" || matches[0].Estimate == nil || matches[0].Estimate.Amount != "89.95" || matches[1].Estimate != nil {
+		t.Fatalf("invalid result %v %v %v", matches, question, err)
+	}
+	if _, _, err = readResearch(strings.NewReader(strings.Replace(input, "completed", "incomplete", 1)), "Figure"); err == nil {
+		t.Fatal("accepted incomplete search")
+	}
+}
+
+func TestOfferDateAndCurrency(t *testing.T) {
+	hits, err := parseProducts(strings.NewReader(`{"items":[{"ean":"4580590178878","title":"Figure","offers":[{"price":"20.50","updated_t":1741234672},{"price":30,"currency":"EUR","updated_t":1708252139}]}]}`), "")
+	if err != nil || len(hits) != 1 || hits[0].Estimate == nil || hits[0].Estimate.Currency != "USD" || hits[0].Estimate.Date != "2025-03-06" || hits[0].Estimate.Amount != "20.50" {
+		t.Fatal(hits, err)
+	}
+}
