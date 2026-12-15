@@ -34,3 +34,17 @@ func TestSevenSeasPrintDates(t *testing.T) {
 		t.Fatal("wrong series")
 	}
 }
+
+func TestPublisherSpellingVariants(t *testing.T) {
+	paths := ivreaPaths("One Punch-Man")
+	if len(paths) != 2 || paths[0] != "onepunchman" || paths[1] != "one-punch-man" || ivreaPaths("SPY × FAMILY")[0] != "spyxfamily" || len(ivreaPaths("")) != 0 {
+		t.Fatal(paths)
+	}
+	const page = `<div class="book" ttl="Don't Toy With Me, Miss Nagatoro 6" data-isbn="9781949980981" data-format="Paperback"><div class="img"><a href="/books/663677/dont-toy-with-me-miss-nagatoro-6-by-nanashi/">`
+	if list := prhEntries("don-t-toy-with-me-miss-nagatoro", page); len(list) != 1 || list[0].Number != 6 {
+		t.Fatal(list)
+	}
+	if _, list := distributedBooks(t.Context(), "don-t-toy-with-me-miss-nagatoro", "vertical", "Hardcover"); len(list) != 0 {
+		t.Fatal("mixed print formats")
+	}
+}

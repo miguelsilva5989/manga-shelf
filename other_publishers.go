@@ -96,6 +96,16 @@ func distributedBooks(ctx context.Context, title, edition, binding string) (stri
 		}
 		entries = darkHorseDeluxe(title)
 		return entries[0].URL, entries
+	case "don-t-toy-with-me-miss-nagatoro", "dont-toy-with-me-miss-nagatoro":
+		if imprintFamily(edition) != "kodansha" || (binding != "" && binding != "Paperback") {
+			return "", nil
+		}
+		title = "don-t-toy-with-me-miss-nagatoro"
+		address = prh + "/series/NG3/dont-toy-with-me-miss-nagatoro/"
+		// The series page starts at volume 6. Check the original five print listings too.
+		for i, id := range []int{609218, 616940, 616941, 625346, 646219} {
+			entries = append(entries, Release{Number: i + 1, URL: fmt.Sprintf("%s/books/%d/dont-toy-with-me-miss-nagatoro-%d-by-nanashi/", prh, id, i+1)})
+		}
 	case "my-dress-up-darling":
 		if edition != "" && !strings.HasPrefix(edition, "square-enix") && edition != "seinen-manga" {
 			return "", nil
@@ -185,6 +195,19 @@ func darkHorseDeluxe(title string) []Release {
 }
 
 const ivrea = "https://www.editorialivrea.com/ESP/"
+
+// Ivrea uses both compact and hyphenated series URLs. The gallery filenames are compact.
+func ivreaPaths(title string) []string {
+	name := slug(strings.ReplaceAll(title, "×", "x"))
+	if name == "" {
+		return nil
+	}
+	compact := strings.ReplaceAll(name, "-", "")
+	if name == compact {
+		return []string{name}
+	}
+	return []string{compact, name}
+}
 
 var ivreaTags = regexp.MustCompile(`<[^>]*>`)
 var ivreaSpain = regexp.MustCompile(`(?i)ESTADO EN ESPAÑA:[^:]{0,240}?([0-9]+) TOMOS? PUBLICADOS?`)

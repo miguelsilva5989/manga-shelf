@@ -195,12 +195,13 @@ func publisher(ctx context.Context, b Book, owned map[int]string, prior *Report,
 		source, address = "VIZ", viz+"/manga-books/manga/"+title+"/all"
 	case "es":
 		if edition == "ivrea" || edition == "editorial-ivrea" || edition == "ivrea-espana" {
-			name := strings.ReplaceAll(slug(strings.ReplaceAll(b.Title, "×", "x")), "-", "")
-			if name == "" {
-				return nil
+			for _, name := range ivreaPaths(b.Title) {
+				address = ivrea + "titulo/" + name + "/"
+				if r := ivreaSeries(address, strings.ReplaceAll(name, "-", ""), publisherPage(ctx, address), today, owned); r != nil {
+					return r
+				}
 			}
-			address = ivrea + "titulo/" + name + "/"
-			return ivreaSeries(address, name, publisherPage(ctx, address), today, owned)
+			return nil
 		}
 		if !slices.Contains([]string{"", "norma", "norma-editorial", "norma-editorial-s-a"}, edition) {
 			return nil
