@@ -1,3 +1,4 @@
+import { profile } from "./discover";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -66,8 +67,9 @@ export function StoreSettings({
         </select>
       </label>
       <p>
-        Applies across your devices. Amazon searches use the ISBN of your
-        edition. Check the language and format on the listing before ordering.
+        Applies across your devices. Amazon and Google searches on Libristo.es
+        use your edition’s ISBN. Check the language and format on the listing
+        before ordering.
       </p>
       {error && <p role="alert">{error}</p>}
       <button type="submit" disabled={saving || draft === region}>
@@ -87,26 +89,50 @@ function OrderLink({
   region: string;
 }) {
   if (!language || !validCode(entry.isbn)) return null;
+  const shops = [
+    {
+      name: "Amazon." + region,
+      url: "https://www.amazon." + region + "/s?k=" + entry.isbn,
+    },
+    {
+      name: "Libristo",
+      url:
+        "https://www.google.com/search?" +
+        new URLSearchParams({ q: "site:libristo.es " + entry.isbn }),
+    },
+  ];
   return (
-    <a
-      className="order-link"
-      href={"https://www.amazon." + region + "/s?k=" + entry.isbn}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={
-        "Find volume " +
-        entry.number +
-        " in " +
-        language +
-        " on Amazon." +
-        region +
-        " by ISBN " +
-        entry.isbn
-      }
-      title={language + " · ISBN " + entry.isbn}
-    >
-      <ShoppingBag /> Amazon.{region} <ArrowUpRight />
-    </a>
+    <>
+      {shops.map(({ name, url }) => {
+        const hint =
+          name === "Libristo" ? " · Google search on Libristo.es" : "";
+        return (
+          <a
+            key={name}
+            className="order-link"
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={
+              "Find volume " +
+              entry.number +
+              " in " +
+              language +
+              " on " +
+              name +
+              " by ISBN " +
+              entry.isbn +
+              hint
+            }
+            title={language + " · ISBN " + entry.isbn + hint}
+          >
+            <ShoppingBag />
+            {name}
+            <ArrowUpRight />
+          </a>
+        );
+      })}
+    </>
   );
 }
 
@@ -127,7 +153,7 @@ export function ShoppingOptions({
   return (
     <div className="shop-edition">
       <select
-        aria-label="Volume to find on Amazon"
+        aria-label="Volume to find in stores"
         value={entry.number}
         onChange={(e) => setSelected(Number(e.target.value))}
       >
@@ -240,6 +266,7 @@ export function ReleaseTray({
         {list.map(({ group, entry }) => {
           const book = group.first;
           const language = languages[book.language || ""];
+          const info = profile(book);
           return (
             <article className="release-item" key={series(book) + entry.number}>
               <ReleaseArt entry={entry} />
@@ -253,6 +280,9 @@ export function ReleaseTray({
                   <strong>{book.title}</strong> <b>Vol. {entry.number}</b>
                 </a>
                 <span>
+                  {info.mature && (
+                    <b className="adult-text">{info.rating} · </b>
+                  )}
                   {language} ·{" "}
                   {book.inferred || book.edition || group.report?.source}
                 </span>

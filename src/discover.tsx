@@ -1,0 +1,352 @@
+import { useState } from "react";
+import {
+  ArrowUpRight,
+  Sparkles,
+  ShieldAlert,
+  BookOpen,
+  Plus,
+  Tags,
+} from "lucide-react";
+import { Modal } from "./modal";
+import { type Book, type Collection, normal } from "./books";
+import { readingList } from "./reading-list";
+
+const key = (title: string) =>
+  normal(title)
+    .normalize("NFD")
+    .replaceAll("×", "x")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+const shelfKey = (title: string) =>
+  key(
+    title
+      .replace(/\s+(?:deluxe|omnibus|perfect)(?: edition)?$/i, "")
+      .split(":")[0],
+  );
+const index = new Map(readingList.map((item) => [key(item[0]), item]));
+for (const item of readingList) {
+  const id = shelfKey(item[0]);
+  if (!index.has(id)) index.set(id, item);
+}
+export const ageGroups = [
+  "All ages",
+  "Teen",
+  "Older teen",
+  "Mature",
+  "Unrated",
+];
+export const ratings = [
+  "All ages",
+  "Teen",
+  "13+",
+  "Teen Plus",
+  "Older Teen",
+  "16+",
+  "Mature",
+  "18+",
+  "Unrated",
+];
+export const genres = [
+  ...new Set(readingList.flatMap(([, tags]) => tags.split("|"))),
+].sort();
+const bracket = (name: string) => {
+  if (["Mature", "18+"].includes(name)) return "Mature";
+  if (["Teen Plus", "Older Teen", "16+"].includes(name)) return "Older teen";
+  if (["13+", "Teen"].includes(name)) return "Teen";
+  return name;
+};
+export function profile(b: Book) {
+  const entry = index.get(key(b.title));
+  const type =
+    entry?.[0] === "Lord of Mysteries"
+      ? "Novel"
+      : entry?.[0] === "Solo Leveling"
+        ? "Manhwa"
+        : "Manga";
+  const known = entry && (b.kind || "Manga") === type ? entry : undefined;
+  const tags = b.genre ? [b.genre] : (known?.[1].split("|") ?? []);
+  const source = !b.rating && b.language === "en" ? known?.[3] : undefined;
+  const rating = b.rating || (source && known?.[2]) || "Unrated";
+  const age = bracket(rating);
+  return {
+    tags,
+    genre: tags[0] || "Uncategorized",
+    source,
+    rating,
+    age,
+    mature: age === "Mature",
+  };
+}
+export function fitsAge(age: string, filter: string) {
+  if (!filter) return true;
+  if (filter === "nonadult") return age !== "Mature" && age !== "Unrated";
+  return age === filter;
+}
+
+export function DiscoverFilters({
+  groups,
+  age,
+  genre,
+  setAge,
+  setGenre,
+  suggest,
+}: {
+  groups: Collection[];
+  age: string;
+  genre: string;
+  setAge: (a: string) => void;
+  setGenre: (g: string) => void;
+  suggest: () => void;
+}) {
+  const options = [
+    ...new Set(
+      groups
+        .flatMap(({ first }) => {
+          const p = profile(first);
+          return p.tags.length ? p.tags : ["Uncategorized"];
+        })
+        .concat(genre)
+        .filter(Boolean),
+    ),
+  ].sort();
+  return (
+    <div className="discover-tools">
+      <label>
+        <ShieldAlert />
+        <select
+          aria-label="Age filter"
+          value={age}
+          onChange={(e) => setAge(e.target.value)}
+        >
+          <option value="">All ratings</option>
+          <option value="nonadult">Hide mature &amp; unrated</option>
+          {ageGroups.map((a) => (
+            <option key={a} value={a}>
+              {a === "Mature" ? "Mature / 18+" : a}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <Tags />
+        <select
+          aria-label="Genre filter"
+          value={genre}
+          onChange={(e) => setGenre(e.target.value)}
+        >
+          <option value="">All genres</option>
+          {options.map((g) => (
+            <option key={g}>{g}</option>
+          ))}
+        </select>
+      </label>
+      <button onClick={suggest}>
+        <Sparkles />
+        Suggest manga
+      </button>
+    </div>
+  );
+}
+
+export function Guidance({ book }: { book: Book }) {
+  const p = profile(book);
+  return (
+    <div className="guide-line">
+      {p.mature && <ShieldAlert />}
+      <strong className={p.mature ? "adult-text" : ""}>
+        {p.mature ? "Mature content · " : ""}
+        {p.rating === "Unrated"
+          ? "Unrated"
+          : p.rating === "Mature"
+            ? "Parental advisory"
+            : p.rating}
+      </strong>
+      {p.source ? (
+        <a href={p.source} target="_blank" rel="noreferrer">
+          English rating source
+          <ArrowUpRight />
+        </a>
+      ) : (
+        book.rating && <span>Custom rating</span>
+      )}
+      {p.tags.map((tag) => (
+        <span key={tag}>{tag}</span>
+      ))}
+    </div>
+  );
+}
+
+const picks = readingList.flatMap(
+  ([title, genres, rating, url, isbn, description, cover]) =>
+    isbn && rating && url && description
+      ? [
+          {
+            title,
+            tags: genres.split("|"),
+            rating,
+            url,
+            isbn,
+            description,
+            cover,
+          },
+        ]
+      : [],
+);
+type Pick = (typeof picks)[number];
+function PickCover({ book }: { book: Pick }) {
+  const [attempt, retry] = useState(0);
+  const digits = book.isbn.slice(3, 12);
+  const check =
+    (11 -
+      ([...digits].reduce((sum, n, i) => sum + Number(n) * (10 - i), 0) % 11)) %
+    11;
+  const cover =
+    book.cover ??
+    "https://dw9to29mmj727.cloudfront.net/products/" +
+      digits +
+      (check === 10 ? "X" : check) +
+      ".jpg";
+  return (
+    <div className="pick-cover">
+      {attempt > 1 ? (
+        <BookOpen />
+      ) : (
+        <img
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          src={
+            attempt === 0
+              ? cover
+              : "https://covers.openlibrary.org/b/isbn/" +
+                book.isbn +
+                "-M.jpg?default=false"
+          }
+          onError={() => retry((n) => n + 1)}
+        />
+      )}
+    </div>
+  );
+}
+export function Discover({
+  groups,
+  seed,
+  age,
+  close,
+  add,
+}: {
+  groups: Collection[];
+  seed?: Book;
+  age: string;
+  close: () => void;
+  add: (b: Book) => void;
+}) {
+  const [page, setPage] = useState(0);
+  const [audience, setAudience] = useState(age);
+  const owned = new Set(groups.map((g) => shelfKey(g.first.title)));
+  const interests = new Map<string, number>();
+  const unique = new Set<string>();
+  for (const book of seed ? [seed] : groups.map((g) => g.first)) {
+    const id = key(book.title);
+    if (unique.has(id)) continue;
+    unique.add(id);
+    profile(book).tags.forEach((g, i) =>
+      interests.set(normal(g), (interests.get(normal(g)) || 0) + (i ? 1 : 2)),
+    );
+  }
+  const matches = picks
+    .filter(
+      (b) =>
+        !owned.has(shelfKey(b.title)) && fitsAge(bracket(b.rating), audience),
+    )
+    .map((b) => {
+      const shared = b.tags.filter((g) => interests.has(normal(g)));
+      const score = b.tags.reduce(
+        (sum, g, i) => sum + (interests.get(normal(g)) || 0) * (i ? 1 : 1.5),
+        0,
+      );
+      return { ...b, shared, score };
+    })
+    .sort((a, b) => b.score - a.score);
+  const relevant = matches.filter((b) => b.score > 0);
+  const results = relevant.length ? relevant : matches;
+  const offset = page * 4 < results.length ? page * 4 : 0;
+  return (
+    <Modal
+      title={seed ? "More like this" : "What to read next"}
+      close={close}
+      wide
+    >
+      <div className="picks">
+        <div className="pick-heading">
+          <strong>{seed?.title || "From your whole shelf"}</strong>
+          <select
+            aria-label="Recommendation age filter"
+            value={audience}
+            onChange={(e) => {
+              setPage(0);
+              setAudience(e.target.value);
+            }}
+          >
+            <option value="">All ratings</option>
+            <option value="nonadult">Hide mature &amp; unrated</option>
+            {ageGroups.map((a) => (
+              <option key={a}>{a}</option>
+            ))}
+          </select>
+        </div>
+        <p>
+          {!results.length
+            ? "No new picks match this rating. Try another rating."
+            : relevant.length
+              ? "Based on shared genres. English print editions you don’t own."
+              : "No genre matches yet. Here are other picks from the reading list. Set a genre under Organize to improve matches."}
+        </p>
+        {results.slice(offset, offset + 4).map((b) => (
+          <article key={b.isbn}>
+            <PickCover book={b} />
+            <div>
+              <h3>{b.title}</h3>
+              <div className="pick-reason">
+                <b
+                  className={bracket(b.rating) === "Mature" ? "adult-text" : ""}
+                >
+                  {b.rating}
+                </b>{" "}
+                · {(b.shared.length ? b.shared : b.tags).join(" · ")}
+              </div>
+              <p>{b.description}</p>
+              <div className="pick-actions">
+                <a href={b.url} rel="noreferrer" target="_blank">
+                  Publisher <ArrowUpRight />
+                </a>
+                <button
+                  onClick={() =>
+                    add({
+                      title: b.title,
+                      kind: "Manga",
+                      volume: "1",
+                      edition: b.url.includes("viz.com/") ? "VIZ" : "Yen Press",
+                      isbn: b.isbn,
+                      language: "en",
+                    })
+                  }
+                >
+                  <Plus />
+                  Review vol. 1
+                </button>
+              </div>
+            </div>
+          </article>
+        ))}
+        {results.length > 4 && (
+          <button
+            onClick={() => setPage(offset + 4 >= results.length ? 0 : page + 1)}
+          >
+            <Sparkles />
+            {offset + 4 >= results.length ? "First picks" : "More picks"}
+          </button>
+        )}
+      </div>
+    </Modal>
+  );
+}

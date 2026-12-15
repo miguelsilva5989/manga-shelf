@@ -1,8 +1,12 @@
+import { ageGroups, profile, ratings, genres, Guidance } from "./discover";
 import { ShoppingOptions } from "./shopping";
 import { Modal } from "./modal";
 import { preparePhoto } from "./camera";
 import { useState, useRef, useEffect } from "react";
 import {
+  ShieldAlert,
+  Tags,
+  Sparkles,
   ImagePlus,
   Languages,
   Building2,
@@ -156,6 +160,7 @@ const groupNames = {
   language: "Language",
   edition: "Publisher",
   label: "Custom shelf",
+  genre: "Genre",
   all: "All series",
 };
 const sortNames = {
@@ -163,12 +168,14 @@ const sortNames = {
   recent: "Recently added",
   size: "Most volumes",
   missing: "Most missing",
+  rating: "Age rating",
 };
 const groupIcons = {
   kind: Layers3,
   language: Languages,
   edition: Building2,
   label: FolderHeart,
+  genre: Tags,
   all: Library,
 };
 const sortIcons = {
@@ -176,6 +183,7 @@ const sortIcons = {
   recent: Clock3,
   size: BookCopy,
   missing: BookmarkMinus,
+  rating: ShieldAlert,
 };
 const sizes = ["tiny", "small", "medium", "large"] as const;
 const cardSizes = {
@@ -206,6 +214,7 @@ export function usePreference<T extends string>(
   return [value, change] as const;
 }
 type Props = {
+  recommend: (book: Book) => void;
   groups: Collection[];
   region: string;
   refresh: () => Promise<void>;
@@ -302,6 +311,8 @@ export function Collections(props: Props) {
   const [layout, setLayout] = usePreference("shelf-layout", layouts, "gallery");
   function rank(g: Collection) {
     switch (order) {
+      case "rating":
+        return -ageGroups.indexOf(profile(g.first).age);
       case "recent":
         return Math.max(...g.items.map((b) => b.id || 0));
       case "size":
@@ -316,15 +327,17 @@ export function Collections(props: Props) {
   for (const g of props.groups) {
     const b = g.first;
     const label =
-      by === "language"
-        ? languages[b.language || ""] || "Unspecified language"
-        : by === "kind"
-          ? b.kind || "Manga"
-          : by === "label"
-            ? b.label || "Unsorted"
-            : by === "edition"
-              ? b.edition || "Unspecified publisher"
-              : "All series";
+      by === "genre"
+        ? profile(b).genre
+        : by === "language"
+          ? languages[b.language || ""] || "Unspecified language"
+          : by === "kind"
+            ? b.kind || "Manga"
+            : by === "label"
+              ? b.label || "Unsorted"
+              : by === "edition"
+                ? b.edition || "Unspecified publisher"
+                : "All series";
     const name =
       [...sections.keys()].find(
         (s) => s.toLowerCase() === label.toLowerCase(),
@@ -337,6 +350,11 @@ export function Collections(props: Props) {
   );
   return (
     <div className="shelf-contents" data-size={size}>
+      <datalist id="genre-names">
+        {genres.map((g) => (
+          <option key={g} value={g} />
+        ))}
+      </datalist>
       <datalist id="shelf-names">
         {labels.map((s) => (
           <option key={s} value={s} />
@@ -492,6 +510,7 @@ function VolumeDetails({
               .filter(Boolean)
               .join(" · ")}
           </p>
+          <Guidance book={book} />
           <dl>
             {(book.edition || book.inferred) && (
               <>
@@ -559,6 +578,7 @@ function Series({
   expanded,
   toggle,
   group: g,
+  recommend,
   region,
   refresh,
   edit,
@@ -666,6 +686,7 @@ function Series({
       setBusy("");
     }
   }
+  const guide = profile(first);
   const oneShot = items.every((b) => !b.volume);
   const owned = oneShot
     ? standaloneLabel(first)
@@ -693,7 +714,14 @@ function Series({
           className="series-toggle"
           ref={button}
           type="button"
-          aria-label={[first.title, language, first.edition, owned, subtitle]
+          aria-label={[
+            first.title,
+            language,
+            first.edition,
+            owned,
+            subtitle,
+            guide.mature && guide.rating,
+          ]
             .filter(Boolean)
             .join(" · ")}
           aria-expanded={expanded}
@@ -727,6 +755,12 @@ function Series({
             <span className="imprint-name">{first.edition}</span>
             <span className="owned-count">{owned}</span>
           </span>
+          {guide.mature && (
+            <span className="adult-badge">
+              <ShieldAlert />
+              {guide.rating}
+            </span>
+          )}
           {!oneShot && (
             <Spines
               items={items.map((b) => b.volume)}
@@ -766,6 +800,10 @@ function Series({
             <h4>
               Owned <span>{items.length}</span>
             </h4>
+            <button onClick={() => recommend(first)}>
+              <Sparkles />
+              More like this
+            </button>
             <button
               disabled={!!busy}
               onClick={() => setDraft(draft ? undefined : first)}
@@ -790,6 +828,7 @@ function Series({
               </button>
             )}
           </div>
+          <Guidance book={first} />
           {draft && (
             <form
               className="organize"
@@ -800,6 +839,8 @@ function Series({
                     method: "PUT",
                     body: JSON.stringify({
                       label: draft.label,
+                      genre: draft.genre || "",
+                      rating: draft.rating || "",
                       kind: draft.kind,
                       language: draft.language,
                     }),
@@ -824,6 +865,36 @@ function Series({
                     setDraft({ ...draft, label: e.target.value })
                   }
                 />
+              </label>
+              <label className="field">
+                Genre
+                <input
+                  list="genre-names"
+                  maxLength={48}
+                  placeholder={
+                    "Auto · " + profile({ ...draft, genre: "" }).genre
+                  }
+                  value={draft.genre || ""}
+                  onChange={(e) =>
+                    setDraft({ ...draft, genre: e.target.value })
+                  }
+                />
+              </label>
+              <label className="field">
+                Age rating
+                <select
+                  value={draft.rating || ""}
+                  onChange={(e) =>
+                    setDraft({ ...draft, rating: e.target.value })
+                  }
+                >
+                  <option value="">
+                    Auto · {profile({ ...draft, rating: "" }).rating}
+                  </option>
+                  {ratings.map((r) => (
+                    <option key={r}>{r}</option>
+                  ))}
+                </select>
               </label>
               <button disabled={!!busy} className="primary">
                 Apply to {owned}

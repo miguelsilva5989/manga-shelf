@@ -45,6 +45,8 @@ export type Book = {
   language?: string;
   kind?: string;
   label?: string;
+  rating?: string;
+  genre?: string;
   report?: Report;
   cover?: number;
   artwork?: boolean;
@@ -60,7 +62,11 @@ export type Book = {
   isbn: string;
   uncertain?: boolean;
 };
-export type Draft = Book & { selected: boolean; matched?: boolean };
+export type Draft = Book & {
+  selected: boolean;
+  matched?: boolean;
+  catalogISBN?: string;
+};
 export const standaloneLabel = (b: Book) =>
   ["Novel", "Light novel", "Book"].includes(b.kind || "")
     ? "Standalone"

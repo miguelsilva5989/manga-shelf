@@ -49,6 +49,10 @@ func (s *shelf) lookup(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "Use the 13-digit ISBN beginning with 978 or 979.")
 		return
 	}
+	if choices := printChoices(code, "en"); len(choices) == 1 {
+		reply(w, 200, choices[0].Book)
+		return
+	}
 	var ol struct {
 		Title      string
 		Publishers []string

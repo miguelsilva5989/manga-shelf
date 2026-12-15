@@ -52,6 +52,14 @@ import "./shopping.css";
 import "./extras.css";
 import { ISBNMatch } from "./isbn-match";
 import { TitleSuggestions } from "./suggest";
+import {
+  Discover,
+  DiscoverFilters,
+  fitsAge,
+  profile,
+  Guidance,
+} from "./discover";
+import "./discover.css";
 import { CoverStatus } from "./covers";
 import { Login, Account, ThemeSwitch } from "./account";
 
@@ -126,6 +134,9 @@ function Library({
   const toggleLabel = compact ? "Expand overview" : "Collapse overview";
   const [region, setRegion] = useState(marketplace);
   const [books, setBooks] = useState(initial);
+  const [age, setAge] = useState("");
+  const [genre, setGenre] = useState("");
+  const [discovery, discover] = useState<Book | "all">();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
@@ -154,7 +165,14 @@ function Library({
   const job = useRef<AbortController | null>(null);
   const groups = group(books);
   const gaps = groups.reduce((sum, g) => sum + g.missing.length, 0);
-  const visible = groups.filter(
+  const filtered = groups.filter(({ first }) => {
+    const p = profile(first);
+    return (
+      fitsAge(p.age, age) &&
+      (!genre || p.tags.includes(genre) || p.genre === genre)
+    );
+  });
+  const visible = filtered.filter(
     (g) =>
       (!filter || g.missing.length || g.possibleGaps.length) &&
       g.items.some((b) =>
@@ -248,7 +266,13 @@ function Library({
               (a) => matches(a, b) || possible(a, b),
             ));
         if (selected) checked.push(b);
-        return { ...b, selected, matched, standalone: !!standalone };
+        return {
+          ...b,
+          selected,
+          matched,
+          standalone: !!standalone,
+          catalogISBN: from === "manual" ? b.isbn : undefined,
+        };
       }),
     );
     setMode("review");
@@ -344,7 +368,33 @@ function Library({
   }
   function change(i: number, values: Partial<Draft>) {
     setDrafts((items) =>
-      items.map((b, j) => (j === i ? { ...b, ...values } : b)),
+      items.map((b, j) => {
+        if (j !== i) return b;
+        const next = { ...b, ...values };
+        if (values.isbn !== undefined) next.catalogISBN = values.catalogISBN;
+        else if (
+          b.catalogISBN &&
+          b.catalogISBN === b.isbn &&
+          (
+            [
+              "title",
+              "volume",
+              "edition",
+              "binding",
+              "language",
+              "kind",
+            ] as const
+          ).some((k) => next[k] !== b[k])
+        ) {
+          next.isbn = "";
+          next.catalogISBN = undefined;
+          if (next.title !== b.title && values.volume === undefined) {
+            next.volume = "";
+            next.standalone = false;
+          }
+        }
+        return next;
+      }),
     );
   }
   const others = (b: Book) =>
@@ -631,7 +681,7 @@ function Library({
             </div>
           </section>
         </div>
-        <ReleaseTray groups={groups} region={region} />
+        <ReleaseTray groups={filtered} region={region} />
         <CoverStatus
           books={books}
           refresh={refresh}
@@ -665,6 +715,16 @@ function Library({
               </div>
             )}
           </div>
+          {!!books.length && (
+            <DiscoverFilters
+              groups={groups}
+              age={age}
+              genre={genre}
+              setAge={setAge}
+              setGenre={setGenre}
+              suggest={() => discover("all")}
+            />
+          )}
           {!books.length ? (
             <div className="empty">
               <ShelfCat />
@@ -676,6 +736,7 @@ function Library({
           ) : visible.length ? (
             <Collections
               groups={visible}
+              recommend={discover}
               region={region}
               refresh={refresh}
               edit={(b) => review([b], "edit")}
@@ -689,6 +750,8 @@ function Library({
               <button
                 onClick={() => {
                   setQuery("");
+                  setGenre("");
+                  setAge("");
                   setFilter(false);
                 }}
               >
@@ -698,6 +761,18 @@ function Library({
           )}
         </section>
       </main>
+      {discovery && (
+        <Discover
+          groups={groups}
+          seed={discovery === "all" ? undefined : discovery}
+          age={age}
+          close={() => discover(undefined)}
+          add={(b) => {
+            discover(undefined);
+            review([b], "manual");
+          }}
+        />
+      )}
       {message && (
         <div className="toast" role="status">
           <CircleCheck />
@@ -944,7 +1019,7 @@ function Library({
                             book={b}
                             groups={groups}
                             choose={(patch) => {
-                              change(i, patch);
+                              change(i, { ...patch, catalogISBN: patch.isbn });
                               setSuggesting(false);
                             }}
                           />
@@ -1015,6 +1090,7 @@ function Library({
                           book={b}
                           change={(patch) => change(i, patch)}
                         />
+                        {profile(b).mature && <Guidance book={b} />}
                         {source !== "shelf" && (
                           <div className="field">
                             <label htmlFor="volume-isbn">ISBN-13</label>

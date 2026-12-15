@@ -11,6 +11,57 @@ import (
 
 var words = regexp.MustCompile(`[\p{L}\p{N}]+`)
 
+// Separate publisher-verified print choices from unnumbered series suggestions.
+// The subtitle is for display and search only. Store the common series title so
+// all volumes group together and continue to match the publisher's catalog.
+type printChoice struct {
+	Book
+	Subtitle string `json:"subtitle,omitempty"`
+}
+
+// https://yenpress.com/series/lord-of-mysteries
+var mysterySeries = Book{Title: "Lord of Mysteries", Edition: "Yen On", Language: "en", Kind: "Novel", Binding: "Paperback"}
+var mysteryVolumes = []struct{ volume, subtitle, isbn string }{
+	{"1", "The Clown, Part I", "9798855413779"},
+	{"2", "The Clown, Part II", "9798855414271"},
+	{"3", "The Clown, Part III", "9798855414288"},
+	{"4", "The Faceless, Part I", "9798855414295"},
+	{"5", "The Faceless, Part II", "9798855442014"},
+}
+
+var printQuery = strings.NewReplacer(
+	"lord of the mysteries", "lord of mysteries", "lotm", "lord of mysteries",
+	"part iii", "part 3", "part ii", "part 2", "part i", "part 1", "volume ", "vol ",
+)
+
+func printChoices(title, lang string) []printChoice {
+	if lang != "en" {
+		return nil
+	}
+	q := printQuery.Replace(title)
+	const series = "lord of mysteries"
+	// Keep ordinary short searches (e.g. "lord" or "the") open to other works.
+	if len(q) < 8 && !strings.HasPrefix(q, "clow") && !strings.HasPrefix(q, "the clo") {
+		return nil
+	}
+	var choices []printChoice
+	for _, v := range mysteryVolumes {
+		subtitle := printQuery.Replace(strings.ToLower(strings.ReplaceAll(v.subtitle, ",", "")))
+		if q == v.isbn || strings.HasPrefix(series+" vol "+v.volume+" "+subtitle, q) ||
+			strings.HasPrefix(series+" "+v.volume+" "+subtitle, q) ||
+			strings.HasPrefix(series+" "+subtitle, q) ||
+			strings.HasPrefix(subtitle, q) || strings.HasPrefix(strings.TrimPrefix(subtitle, "the "), q) {
+			b := mysterySeries
+			b.Volume, b.ISBN = v.volume, v.isbn
+			choices = append(choices, printChoice{b, v.subtitle})
+		}
+	}
+	if strings.HasPrefix(series, q) {
+		choices = append(choices, printChoice{Book: mysterySeries})
+	}
+	return choices
+}
+
 func (s *shelf) suggest(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	title := strings.ToLower(strings.Join(words.FindAllString(q.Get("title"), -1), " "))
@@ -20,6 +71,10 @@ func (s *shelf) suggest(w http.ResponseWriter, r *http.Request) {
 	}
 	if utf8.RuneCountInString(title) < 3 || utf8.RuneCountInString(title) > 180 || languages[lang] == "" {
 		problem(w, 400, "Enter at least three characters and a supported language.")
+		return
+	}
+	if choices := printChoices(title, lang); len(choices) > 0 {
+		reply(w, 200, choices)
 		return
 	}
 	// Search exact titles across the whole catalog. Limit broad prefix matches
@@ -61,7 +116,7 @@ func suggestions(result jacketResult, title, lang string) []Book {
 		for _, name := range []string{"Look Back", "Goodbye, Eri"} {
 			add(Book{Title: name, Edition: "VIZ", Language: "en", Kind: "Manga", Standalone: true})
 		}
-		add(Book{Title: "Lord of Mysteries", Edition: "Yen On", Language: "en", Kind: "Novel", Binding: "Paperback"})
+		add(mysterySeries)
 		add(Book{Title: "Solo Leveling", Edition: "Ize Press", Language: "en", Kind: "Manhwa"})
 	}
 	for _, d := range result.Docs {

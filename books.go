@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS collections (
  label text NOT NULL DEFAULT '', report jsonb,
  PRIMARY KEY (title,edition,language,kind)
 );
+ALTER TABLE collections ADD COLUMN IF NOT EXISTS rating text NOT NULL DEFAULT '';
+ALTER TABLE collections ADD COLUMN IF NOT EXISTS genre text NOT NULL DEFAULT '';
 ALTER TABLE collections ADD COLUMN IF NOT EXISTS next_check timestamptz;
 CREATE UNIQUE INDEX IF NOT EXISTS volume_isbn ON volumes(isbn) WHERE isbn <> '';
 `
@@ -59,6 +61,8 @@ WITH editions AS (
 ) `
 
 type Book struct {
+	Rating      string  `json:"rating,omitempty"`
+	Genre       string  `json:"genre,omitempty"`
 	Binding     string  `json:"binding,omitempty"`
 	Evidence    string  `json:"evidence,omitempty"`
 	Inferred    string  `json:"inferred,omitempty"`
@@ -113,6 +117,15 @@ func (b *Book) normalize() bool {
 	if b.Language != "" && languages[b.Language] == "" {
 		return false
 	}
+	switch b.Rating {
+	case "", "All ages", "Teen", "13+", "Teen Plus", "Older Teen", "16+", "18+", "Mature", "Unrated":
+	default:
+		return false
+	}
+	b.Genre = strings.Join(strings.Fields(b.Genre), " ")
+	if utf8.RuneCountInString(b.Genre) > 48 {
+		return false
+	}
 	b.Label = strings.Join(strings.Fields(b.Label), " ")
 	if utf8.RuneCountInString(b.Label) > 60 {
 		return false
@@ -153,8 +166,10 @@ func (s *shelf) insertBooks(w http.ResponseWriter, r *http.Request, books []Book
 			return
 		}
 		n, _ := result.RowsAffected()
-		if n == 1 && labels && b.Label != "" {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO collections(title,edition,language,kind,label) VALUES(lower($1),lower($2),$3,$4,$5) ON CONFLICT(title,edition,language,kind) DO UPDATE SET label=excluded.label WHERE collections.label=''`, b.Title, b.Edition, b.Language, b.Kind, b.Label); err != nil {
+		if n == 1 && labels && (b.Label != "" || b.Genre != "" || b.Rating != "") {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO collections(title,edition,language,kind,label,genre,rating) VALUES(lower($1),lower($2),$3,$4,$5,$6,$7)
+ ON CONFLICT(title,edition,language,kind) DO UPDATE SET
+ label=coalesce(nullif(collections.label,''),excluded.label),genre=coalesce(nullif(collections.genre,''),excluded.genre),rating=coalesce(nullif(collections.rating,''),excluded.rating)`, b.Title, b.Edition, b.Language, b.Kind, b.Label, b.Genre, b.Rating); err != nil {
 				problem(w, 500, "Could not import shelves. No changes were made.")
 				return
 			}
@@ -244,8 +259,8 @@ func (s *shelf) organize(w http.ResponseWriter, r *http.Request) {
  WHERE v.id=g.id AND lower(title)=$1 AND lower(effective)=$2 AND language=$3 AND kind=$4`, title, edition, language, kind, b.Language, b.Kind)
 	}
 	if err == nil {
-		_, err = tx.ExecContext(r.Context(), `INSERT INTO collections(title,edition,language,kind,label) VALUES($1,$2,$3,$4,$5)
- ON CONFLICT(title,edition,language,kind) DO UPDATE SET label=excluded.label`, title, edition, b.Language, b.Kind, b.Label)
+		_, err = tx.ExecContext(r.Context(), `INSERT INTO collections(title,edition,language,kind,label,genre,rating) VALUES($1,$2,$3,$4,$5,$6,$7)
+ ON CONFLICT(title,edition,language,kind) DO UPDATE SET label=excluded.label,genre=excluded.genre,rating=excluded.rating`, title, edition, b.Language, b.Kind, b.Label, b.Genre, b.Rating)
 	}
 	if err != nil || tx.Commit() != nil {
 		problem(w, 409, "Could not save this collection.")

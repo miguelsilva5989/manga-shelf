@@ -20,9 +20,11 @@ type record struct {
 	Binding  string `json:"binding"`
 	ISBN     string `json:"isbn"`
 	Label    string `json:"label"`
+	Genre    string `json:"genre,omitempty"`
+	Rating   string `json:"rating,omitempty"`
 }
 
-var columns = []string{"title", "volume", "edition", "language", "kind", "binding", "isbn", "label"}
+var columns = []string{"title", "volume", "edition", "language", "kind", "binding", "isbn", "label", "genre", "rating"}
 
 func exportCell(v string) string {
 	if strings.HasPrefix(v, "'") || strings.ContainsAny(v[:min(1, len(v))], "=+-@\t\r\n") {
@@ -38,7 +40,7 @@ func (s *shelf) exportBooks(w http.ResponseWriter, r *http.Request) {
 	}
 	rows := make([]record, 0, len(books))
 	for _, b := range books {
-		rows = append(rows, record{b.Title, b.Volume, b.Edition, b.Language, b.Kind, b.Binding, b.ISBN, b.Label})
+		rows = append(rows, record{b.Title, b.Volume, b.Edition, b.Language, b.Kind, b.Binding, b.ISBN, b.Label, b.Genre, b.Rating})
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	if r.URL.Query().Get("format") == "csv" {
@@ -47,7 +49,7 @@ func (s *shelf) exportBooks(w http.ResponseWriter, r *http.Request) {
 		out := csv.NewWriter(w)
 		out.Write(columns)
 		for _, v := range rows {
-			row := []string{v.Title, v.Volume, v.Edition, v.Language, v.Kind, v.Binding, v.ISBN, v.Label}
+			row := []string{v.Title, v.Volume, v.Edition, v.Language, v.Kind, v.Binding, v.ISBN, v.Label, v.Genre, v.Rating}
 			for i, x := range row {
 				row[i] = exportCell(x)
 			}
@@ -90,7 +92,7 @@ func readBooks(data []byte) ([]Book, error) {
 				return nil, fmt.Errorf("Check CSV row %d.", len(rows)+2)
 			}
 			var v record
-			for j, dst := range []*string{&v.Title, &v.Volume, &v.Edition, &v.Language, &v.Kind, &v.Binding, &v.ISBN, &v.Label} {
+			for j, dst := range []*string{&v.Title, &v.Volume, &v.Edition, &v.Language, &v.Kind, &v.Binding, &v.ISBN, &v.Label, &v.Genre, &v.Rating} {
 				if k, ok := index[columns[j]]; ok {
 					val := fields[k]
 					if strings.HasPrefix(val, "'") && exportCell(val[1:]) == val {
@@ -107,9 +109,9 @@ func readBooks(data []byte) ([]Book, error) {
 	}
 	books := make([]Book, len(rows))
 	for i, v := range rows {
-		books[i] = Book{Title: v.Title, Volume: v.Volume, Edition: v.Edition, Language: v.Language, Kind: v.Kind, Binding: v.Binding, ISBN: v.ISBN, Label: v.Label}
+		books[i] = Book{Title: v.Title, Volume: v.Volume, Edition: v.Edition, Language: v.Language, Kind: v.Kind, Binding: v.Binding, ISBN: v.ISBN, Label: v.Label, Genre: v.Genre, Rating: v.Rating}
 		if !books[i].normalize() {
-			return nil, fmt.Errorf("Check book %d for an invalid title, language, type, binding or ISBN-13.", i+1)
+			return nil, fmt.Errorf("Check book %d for an invalid title, language, type, binding, genre, age rating or ISBN-13.", i+1)
 		}
 	}
 	return books, nil

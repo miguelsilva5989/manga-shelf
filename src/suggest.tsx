@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { LibraryBig, Globe } from "lucide-react";
 import { api, normal, languages, type Book, type Collection } from "./books";
 
+type Suggestion = Book & { subtitle?: string };
+
 export function TitleSuggestions({
   book,
   groups,
@@ -13,7 +15,7 @@ export function TitleSuggestions({
 }) {
   const query = normal(book.title);
   const lang = book.language || "en";
-  const [remote, setRemote] = useState<Book[]>([]);
+  const [remote, setRemote] = useState<Suggestion[]>([]);
   const [status, setStatus] = useState("");
   const local = groups
     .map((g) => g.first)
@@ -29,11 +31,11 @@ export function TitleSuggestions({
       setStatus("");
       return;
     }
-    setStatus("Searching Open Library…");
+    setStatus("Searching the catalog…");
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const list = await api<Book[]>(
+        const list = await api<Suggestion[]>(
           "suggest?" + new URLSearchParams({ title: query, lang }),
           {
             signal: AbortSignal.any([
@@ -63,10 +65,12 @@ export function TitleSuggestions({
     };
   }, [query, lang]);
   if (!query || (!local.length && !status && !remote.length)) return null;
-  const display = (b: Book, own: boolean) => (
+  const display = (b: Suggestion, own: boolean) => (
     <button
       type="button"
-      key={b.id || JSON.stringify([b.title, b.kind, b.edition, b.language])}
+      key={
+        b.id || JSON.stringify([b.title, b.kind, b.edition, b.language, b.isbn])
+      }
       onClick={() => {
         const standalone = own
           ? !b.volume
@@ -78,13 +82,18 @@ export function TitleSuggestions({
           kind: b.kind,
           binding: b.binding || book.binding,
           standalone,
-          volume: standalone ? "" : book.volume,
+          volume: standalone ? "" : !own && b.volume ? b.volume : book.volume,
+          ...(!own && b.isbn ? { isbn: b.isbn } : {}),
         });
       }}
     >
       {own ? <LibraryBig /> : <Globe />}
       <span>
-        <strong>{b.title}</strong>
+        <strong>
+          {b.title}
+          {!own && b.volume && " · Vol. " + b.volume}
+        </strong>
+        {b.subtitle && <small>{b.subtitle}</small>}
         <small>
           {[
             own ? "On your shelf" : "Catalog",
@@ -104,6 +113,7 @@ export function TitleSuggestions({
       {remote
         .filter(
           (b) =>
+            !!b.volume ||
             !local.some(
               (x) =>
                 normal(x.title) === normal(b.title) &&

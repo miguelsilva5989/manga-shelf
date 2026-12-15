@@ -882,7 +882,13 @@ test("release calendar and shopping retain each translation's ISBN when switchin
   );
   await tray.getByRole("button", { name: /All dates/ }).click();
   await expect(releases).toHaveCount(5);
-  await expect(tray.locator(".order-link")).toHaveCount(2);
+  await expect(tray.locator(".order-link")).toHaveCount(4);
+  await expect(
+    tray.getByRole("link", { name: /in Spanish on Libristo/ }),
+  ).toHaveAttribute(
+    "href",
+    "https://www.google.com/search?q=site%3Alibristo.es+9788467984484",
+  );
   await expect(releases.last().getByRole("link")).toHaveAttribute(
     "href",
     "https://example.org/later",
@@ -890,9 +896,14 @@ test("release calendar and shopping retain each translation's ISBN when switchin
   await tray.getByRole("button", { name: /Upcoming releases/ }).click();
   await expect(releases.first()).toBeHidden();
   await page.locator(".series").filter({ hasText: "English" }).click();
-  await expect(page.locator(".shop-edition .order-link")).toHaveAttribute(
+  await expect(
+    page.locator(".shop-edition").getByRole("link", { name: /on Amazon/ }),
+  ).toHaveAttribute("href", "https://www.amazon.co.jp/s?k=9781974769148");
+  await expect(
+    page.locator(".shop-edition").getByRole("link", { name: /on Libristo/ }),
+  ).toHaveAttribute(
     "href",
-    "https://www.amazon.co.jp/s?k=9781974769148",
+    "https://www.google.com/search?q=site%3Alibristo.es+9781974769148",
   );
   await page.reload();
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));

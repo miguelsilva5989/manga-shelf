@@ -250,3 +250,12 @@
     grid-auto-columns: 96%;
   }
 }
+.release-order time {
+  flex-basis: 100%;
+}
+.release-order {
+  justify-content: flex-start;
+}
+.release-order .order-link svg:first-child {
+  display: none;
+}
