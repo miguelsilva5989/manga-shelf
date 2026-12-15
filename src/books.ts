@@ -35,6 +35,7 @@ export type Release = {
   cover?: string;
 };
 export type Report = {
+  alias?: { title: string; edition: string };
   source: string;
   url: string;
   checked: string;

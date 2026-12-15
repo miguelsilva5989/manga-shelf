@@ -1107,6 +1107,12 @@ function Series({
                       · Checked {date(report.checked)}
                       {report.partial ? " · Partial catalog" : ""}
                     </p>
+                    {report.alias && (
+                      <p>
+                        AI-assisted match · Verified as {report.alias.title} ·{" "}
+                        {report.alias.edition}
+                      </p>
+                    )}
                     {last && (
                       <p>
                         Latest verified volume{" "}

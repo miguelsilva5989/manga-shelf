@@ -1,3 +1,4 @@
+import { useWishlist, Wishlist, WishButton } from "./wishlist";
 import { LibraryTools, type Valuation } from "./library-tools";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -137,6 +138,8 @@ function Library({
   const [books, setBooks] = useState(initial);
   const [age, setAge] = useState("");
   const [genre, setGenre] = useState("");
+  const wishes = useWishlist();
+  const [showWishlist, setShowWishlist] = useState(false);
   const [discovery, discover] = useState<Book | "all">();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState(false);
@@ -250,7 +253,7 @@ function Library({
           from === "edit"
             ? !original.volume
             : from === "manual"
-              ? false
+              ? !!original.standalone
               : known ||
                 original.standalone ||
                 (!original.volume &&
@@ -481,6 +484,7 @@ function Library({
       });
       if (signal.aborted) return;
       open();
+      void wishes.reload();
       setFilter(false);
       setQuery("");
       setMessage(
@@ -725,16 +729,19 @@ function Library({
               </div>
             )}
           </div>
-          {!!books.length && (
-            <DiscoverFilters
-              groups={groups}
-              age={age}
-              genre={genre}
-              setAge={setAge}
-              setGenre={setGenre}
-              suggest={() => discover("all")}
-            />
-          )}
+          <DiscoverFilters
+            wishCount={wishes.items.length}
+            openWishlist={() => {
+              void wishes.reload();
+              setShowWishlist(true);
+            }}
+            groups={groups}
+            age={age}
+            genre={genre}
+            setAge={setAge}
+            setGenre={setGenre}
+            suggest={() => discover("all")}
+          />
           {!books.length ? (
             <div className="empty">
               <ShelfCat />
@@ -757,6 +764,16 @@ function Library({
             <div className="empty">
               <Search />
               No matching series.
+              {query.trim() && !/^[0-9 -]+$/.test(query) && (
+                <button
+                  onClick={() => {
+                    review([{ ...blank(), title: query.trim() }], "manual");
+                    setSuggesting(true);
+                  }}
+                >
+                  Search catalog
+                </button>
+              )}
               <button
                 onClick={() => {
                   setQuery("");
@@ -771,8 +788,23 @@ function Library({
           )}
         </section>
       </main>
+      {showWishlist && (
+        <Wishlist
+          wishes={wishes}
+          close={() => setShowWishlist(false)}
+          search={() => {
+            setShowWishlist(false);
+            open("manual");
+          }}
+          review={(b) => {
+            setShowWishlist(false);
+            review([b], "manual");
+          }}
+        />
+      )}
       {discovery && (
         <Discover
+          wishes={wishes}
           groups={groups}
           seed={discovery === "all" ? undefined : discovery}
           age={age}
@@ -1026,6 +1058,7 @@ function Library({
                         </div>
                         {suggesting && (
                           <TitleSuggestions
+                            wishes={wishes}
                             book={b}
                             groups={groups}
                             choose={(patch) => {
@@ -1162,6 +1195,15 @@ function Library({
                       Add a missed spine
                     </button>
                   )}
+                  {(source === "manual" || source === "barcode") &&
+                    drafts[0]?.title.trim() && (
+                      <>
+                        <div className="review-wish">
+                          <WishButton wishes={wishes} book={drafts[0]} />
+                        </div>
+                        {wishes.error && <p role="alert">{wishes.error}</p>}
+                      </>
+                    )}
                   <div className="bottom review-bottom">
                     {missingField && (
                       <span className="required-hint">

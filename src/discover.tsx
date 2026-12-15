@@ -1,5 +1,7 @@
+import { WishButton, type Wishes } from "./wishlist";
 import { useState } from "react";
 import {
+  Heart,
   ArrowUpRight,
   Sparkles,
   ShieldAlert,
@@ -94,7 +96,11 @@ export function DiscoverFilters({
   setAge,
   setGenre,
   suggest,
+  openWishlist,
+  wishCount,
 }: {
+  openWishlist: () => void;
+  wishCount: number;
   groups: Collection[];
   age: string;
   genre: string;
@@ -144,6 +150,14 @@ export function DiscoverFilters({
           ))}
         </select>
       </label>
+      <button
+        onClick={openWishlist}
+        aria-label={"Wishlist · " + wishCount}
+        title="Wishlist"
+      >
+        <Heart />
+        <span>Wishlist</span> {wishCount || ""}
+      </button>
       <button onClick={suggest}>
         <Sparkles />
         Suggest manga
@@ -197,6 +211,20 @@ const picks = readingList.flatMap(
       : [],
 );
 type Pick = (typeof picks)[number];
+function pickBook(b: Pick): Book {
+  return {
+    title: b.title,
+    kind: "Manga",
+    volume: "1",
+    edition: b.url.includes("viz.com/")
+      ? "VIZ"
+      : b.url.includes("sevenseasentertainment.com")
+        ? "Ghost Ship"
+        : "Yen Press",
+    isbn: b.isbn,
+    language: "en",
+  };
+}
 function PickCover({ book }: { book: Pick }) {
   const [attempt, retry] = useState(0);
   const digits = book.isbn.slice(3, 12);
@@ -235,18 +263,28 @@ function PickCover({ book }: { book: Pick }) {
 export function Discover({
   groups,
   seed,
+  wishes,
   age,
   close,
   add,
 }: {
   groups: Collection[];
   seed?: Book;
+  wishes: Wishes;
   age: string;
   close: () => void;
   add: (b: Book) => void;
 }) {
   const [page, setPage] = useState(0);
-  const [audience, setAudience] = useState(age);
+  const focus = seed && profile(seed);
+  const [audience, setAudience] = useState(
+    age || (focus?.mature ? "Mature" : ""),
+  );
+  const adultThemes = ["Sex comedy", "Adult romance"];
+  const sameTone =
+    focus?.mature &&
+    (!audience || audience === "Mature") &&
+    focus.tags.some((tag) => adultThemes.includes(tag));
   const owned = new Set(groups.map((g) => shelfKey(g.first.title)));
   const interests = new Map<string, number>();
   const unique = new Set<string>();
@@ -261,19 +299,28 @@ export function Discover({
   const matches = picks
     .filter(
       (b) =>
-        !owned.has(shelfKey(b.title)) && fitsAge(bracket(b.rating), audience),
+        !owned.has(shelfKey(b.title)) &&
+        fitsAge(bracket(b.rating), audience) &&
+        (!sameTone || b.tags.some((tag) => adultThemes.includes(tag))),
     )
     .map((b) => {
       const shared = b.tags.filter((g) => interests.has(normal(g)));
+      const sharedTheme = shared.find((g) => adultThemes.includes(g));
       const score = b.tags.reduce(
         (sum, g, i) => sum + (interests.get(normal(g)) || 0) * (i ? 1 : 1.5),
         0,
       );
-      return { ...b, shared, score };
+      // Shared tone and primary genre are more useful than isolated broad tags.
+      const bonus = focus
+        ? (focus.genre === b.tags[0] ? 3 : 0) +
+          (shared.includes("Sex comedy") ? 18 : sharedTheme ? 8 : 0) +
+          (shared.includes("Romantic comedy") ? 4 : 0)
+        : 0;
+      return { ...b, shared, score: score + bonus };
     })
     .sort((a, b) => b.score - a.score);
   const relevant = matches.filter((b) => b.score > 0);
-  const results = relevant.length ? relevant : matches;
+  const results = relevant.length || focus?.tags.length ? relevant : matches;
   const offset = page * 4 < results.length ? page * 4 : 0;
   return (
     <Modal
@@ -301,11 +348,14 @@ export function Discover({
         </div>
         <p>
           {!results.length
-            ? "No new picks match this rating. Try another rating."
+            ? "No new matches for these themes and rating. Try a different rating."
             : relevant.length
-              ? "Based on shared genres. English print editions you don’t own."
+              ? sameTone
+                ? "Matched on adult romance and sexual humor. English editions you don’t own."
+                : "Based on shared genres. English print editions you don’t own."
               : "No genre matches yet. Here are other picks from the reading list. Set a genre under Organize to improve matches."}
         </p>
+        {wishes.error && <p role="alert">{wishes.error}</p>}
         {results.slice(offset, offset + 4).map((b) => (
           <article key={b.isbn}>
             <PickCover book={b} />
@@ -324,18 +374,8 @@ export function Discover({
                 <a href={b.url} rel="noreferrer" target="_blank">
                   Publisher <ArrowUpRight />
                 </a>
-                <button
-                  onClick={() =>
-                    add({
-                      title: b.title,
-                      kind: "Manga",
-                      volume: "1",
-                      edition: b.url.includes("viz.com/") ? "VIZ" : "Yen Press",
-                      isbn: b.isbn,
-                      language: "en",
-                    })
-                  }
-                >
+                <WishButton wishes={wishes} book={pickBook(b)} compact />
+                <button onClick={() => add(pickBook(b))}>
                   <Plus />
                   Review vol. 1
                 </button>

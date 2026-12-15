@@ -252,3 +252,118 @@
   max-width: 100%;
   text-wrap: balance;
 }
+/* Keep the keyboard focus ring inside the sticky dialog header boundary. */
+.pick-heading select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.pick-heading select:focus:not(:focus-visible) {
+  outline: none;
+}
+.discover-tools button + button {
+  margin-left: 0;
+}
+.wish-list,
+.wish-list article,
+.wish-head,
+.suggest-row,
+.review-wish {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wish-list {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+.wish-list p {
+  font-size: 13px;
+  color: var(--soft);
+  margin-top: 5px;
+}
+.wish-list article {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  flex-wrap: wrap;
+}
+.wish-list article > div,
+.wish-head .search {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wish-list button,
+.review-wish button {
+  padding: 7px 10px;
+  min-height: 39px;
+  font-size: 13px;
+}
+.suggest-row {
+  min-width: 0;
+  gap: 4px;
+}
+.suggestions {
+  grid-template-columns: minmax(0, 1fr);
+}
+.suggest-row .choose-suggestion {
+  flex: 1;
+  min-width: 0;
+}
+.wish-button svg {
+  width: 17px;
+  height: 17px;
+}
+.wish-button[aria-pressed="true"]:disabled {
+  color: var(--accent);
+  opacity: 1;
+}
+.suggestions .wish-button {
+  padding: 7px 11px;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.review-wish {
+  margin-top: 10px;
+  justify-content: flex-end;
+}
+.pick-actions button.wish-button {
+  margin-left: auto;
+  padding-inline: 9px;
+}
+.pick-actions {
+  gap: 6px;
+}
+@media (max-width: 760px) {
+  .discover-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .discover-tools button {
+    width: 100%;
+    margin-left: 0;
+    grid-column: auto;
+  }
+  .discover-tools select {
+    max-width: none;
+    padding-left: 28px;
+  }
+  .discover-tools label svg {
+    display: block;
+    left: 8px;
+    width: 14px;
+  }
+  .wish-list article > div {
+    flex-basis: 100%;
+  }
+  .wish-list article .icon {
+    margin-left: auto;
+  }
+}
+@media (max-width: 540px) {
+  .pick-actions a {
+    width: 100%;
+  }
+  .pick-actions button.wish-button {
+    margin-left: 0;
+  }
+}

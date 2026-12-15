@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS collections (
 );
 ALTER TABLE collections ADD COLUMN IF NOT EXISTS rating text NOT NULL DEFAULT '';
 ALTER TABLE collections ADD COLUMN IF NOT EXISTS genre text NOT NULL DEFAULT '';
+ALTER TABLE collections ADD COLUMN IF NOT EXISTS ai_attempt timestamptz;
 ALTER TABLE collections ADD COLUMN IF NOT EXISTS next_check timestamptz;
 CREATE UNIQUE INDEX IF NOT EXISTS volume_isbn ON volumes(isbn) WHERE isbn <> '';
 `
@@ -61,6 +62,7 @@ WITH editions AS (
 ) `
 
 type Book struct {
+	artworkURL  string
 	Rating      string  `json:"rating,omitempty"`
 	Genre       string  `json:"genre,omitempty"`
 	Binding     string  `json:"binding,omitempty"`
@@ -171,6 +173,16 @@ func (s *shelf) insertBooks(w http.ResponseWriter, r *http.Request, books []Book
  ON CONFLICT(title,edition,language,kind) DO UPDATE SET
  label=coalesce(nullif(collections.label,''),excluded.label),genre=coalesce(nullif(collections.genre,''),excluded.genre),rating=coalesce(nullif(collections.rating,''),excluded.rating)`, b.Title, b.Edition, b.Language, b.Kind, b.Label, b.Genre, b.Rating); err != nil {
 				problem(w, 500, "Could not import shelves. No changes were made.")
+				return
+			}
+		}
+		// Retire an exact book wish atomically. A general interest in a
+		// series is separate and stays until explicitly removed.
+		if n == 1 {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM wishlist WHERE (isbn<>'' AND isbn=$1)
+    OR ((isbn='' OR $1='') AND (volume<>'' OR standalone) AND (lower(title),volume,lower(edition),language,kind)=(lower($2),$3,lower($4),$5,$6)
+      AND (binding='' OR binding=$7))`, b.ISBN, b.Title, b.Volume, b.Edition, b.Language, b.Kind, b.Binding); err != nil {
+				problem(w, 500, "Could not update the wishlist. No books were added.")
 				return
 			}
 		}

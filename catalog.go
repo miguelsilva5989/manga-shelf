@@ -33,11 +33,12 @@ type Release struct {
 	Cover     string `json:"cover,omitempty"`
 }
 type Report struct {
-	Source   string    `json:"source"`
-	URL      string    `json:"url"`
-	Checked  string    `json:"checked"`
-	Releases []Release `json:"releases"`
-	Partial  bool      `json:"partial"`
+	Alias    *catalogAlias `json:"alias,omitempty"`
+	Source   string        `json:"source"`
+	URL      string        `json:"url"`
+	Checked  string        `json:"checked"`
+	Releases []Release     `json:"releases"`
+	Partial  bool          `json:"partial"`
 }
 
 var accents = regexp.MustCompile(`\p{Mn}+`)
@@ -387,7 +388,11 @@ func (s *shelf) check(w http.ResponseWriter, r *http.Request) {
 	}
 	report, err := s.refreshReleases(r.Context(), books, b, 75*time.Second)
 	if errors.Is(err, errNoReleases) {
-		problem(w, 422, "No verified match yet. Check the printed title, language and publisher. We’ll retry automatically.")
+		if _, enabled := s.catalogProvider(); enabled {
+			problem(w, 422, "No verified releases yet. AI-assisted matching is on. The catalog will retry automatically. An ISBN can help verify this edition.")
+		} else {
+			problem(w, 422, "No verified match yet. Check the printed title, language and publisher. We’ll retry automatically.")
+		}
 		return
 	}
 	if err != nil {
@@ -432,6 +437,9 @@ func (s *shelf) refreshReleases(parent context.Context, books []Book, b Book, ti
 		if !soloComic(b) && slug(b.Title) != "solo-leveling" && report == nil && (prior == nil || prior.Source == "Open Library") {
 			report = openLibrary(ctx, b, owned, today)
 		}
+	}
+	if report == nil {
+		report = s.repairCatalog(ctx, b, owned, bundles, prior, today)
 	}
 	if report == nil || (prior != nil && prior.Source == report.Source && len(report.Releases) < len(prior.Releases)) {
 		return nil, errNoReleases

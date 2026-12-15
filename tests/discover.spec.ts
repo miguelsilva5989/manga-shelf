@@ -28,7 +28,9 @@ test("reading picks have valid print ISBNs and publisher references", () => {
     if (!isbn) continue;
     expect(validCode(isbn), title).toBe(true);
     expect(rating).toBeTruthy();
-    expect(url).toMatch(/^https:\/\/(www.viz.com|yenpress.com)\//);
+    expect(url).toMatch(
+      /^https:\/\/(www.viz.com|yenpress.com|sevenseasentertainment.com)\//,
+    );
   }
 });
 test("age and genre filters distinguish unverified editions and apply to recommendations", async ({

@@ -1,3 +1,4 @@
+import { WishButton, type Wishes } from "./wishlist";
 import { useEffect, useState } from "react";
 import { LibraryBig, Globe } from "lucide-react";
 import {
@@ -15,7 +16,9 @@ export function TitleSuggestions({
   book,
   groups,
   choose,
+  wishes,
 }: {
+  wishes: Wishes;
   book: Book;
   groups: Collection[];
   choose: (patch: Partial<Book>) => void;
@@ -75,46 +78,62 @@ export function TitleSuggestions({
   }, [query, lang]);
   if (!query || (!local.length && !status && !remote.length)) return null;
   const display = (b: Suggestion, own: boolean) => (
-    <button
-      type="button"
+    <div
+      className="suggest-row"
       key={
         b.id || JSON.stringify([b.title, b.kind, b.edition, b.language, b.isbn])
       }
-      onClick={() => {
-        const standalone = own
-          ? !b.volume
-          : (b.standalone ?? /^(look back|goodbye?,? eri)$/i.test(b.title));
-        choose({
-          title: b.title,
-          edition: b.inferred || b.edition,
-          language: b.language,
-          kind: b.kind,
-          binding: b.binding || book.binding,
-          standalone,
-          volume: standalone ? "" : !own && b.volume ? b.volume : book.volume,
-          ...(!own && b.isbn ? { isbn: b.isbn } : {}),
-        });
-      }}
     >
-      {own ? <LibraryBig /> : <Globe />}
-      <span>
-        <strong>
-          {b.title}
-          {!own && b.volume && " · Vol. " + b.volume}
-        </strong>
-        {b.subtitle && <small>{b.subtitle}</small>}
-        <small>
-          {[
-            own ? "On your shelf" : "Catalog",
-            b.kind,
-            languages[b.language || ""],
-            b.inferred || b.edition,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </small>
-      </span>
-    </button>
+      <button
+        type="button"
+        className="choose-suggestion"
+        onClick={() => {
+          const standalone = own
+            ? !b.volume
+            : (b.standalone ?? /^(look back|goodbye?,? eri)$/i.test(b.title));
+          choose({
+            title: b.title,
+            edition: b.inferred || b.edition,
+            language: b.language,
+            kind: b.kind,
+            binding: b.binding || book.binding,
+            standalone,
+            volume: standalone ? "" : !own && b.volume ? b.volume : book.volume,
+            ...(!own && b.isbn ? { isbn: b.isbn } : {}),
+          });
+        }}
+      >
+        {own ? <LibraryBig /> : <Globe />}
+        <span>
+          <strong>
+            {b.title}
+            {!own && b.volume && " · Vol. " + b.volume}
+          </strong>
+          {b.subtitle && <small>{b.subtitle}</small>}
+          <small>
+            {[
+              own ? "On your shelf" : "Catalog",
+              b.kind,
+              languages[b.language || ""],
+              b.inferred || b.edition,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </small>
+        </span>
+      </button>
+      {!own && (
+        <WishButton
+          compact
+          book={
+            b.volume || b.standalone || !book.volume
+              ? b
+              : { ...b, volume: book.volume }
+          }
+          wishes={wishes}
+        />
+      )}
+    </div>
   );
   return (
     <div className="suggestions" aria-label="Series suggestions">

@@ -35,7 +35,7 @@ test("series and subtitle searches offer an editable print volume even if anothe
     results.getByText("The Clown, Part II", { exact: true }),
   ).toBeVisible();
   await title.fill("The Clown part 1");
-  await expect(results.locator("button")).toHaveCount(1);
+  await expect(results.locator(".choose-suggestion")).toHaveCount(1);
   await results.getByRole("button", { name: /The Clown, Part I/ }).click();
   await expect(title).toHaveValue(series.title);
   await expect(page.getByLabel("Edition or publisher")).toHaveValue("Yen On");
