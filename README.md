@@ -102,9 +102,10 @@ The overview counts published volumes verified as of the last successful check. 
 
 In **Account → Amazon marketplace**, choose your store and save it. The shared library defaults to Amazon Spain. Changing stores leaves the language and edition untouched. Check the listing’s language, binding and availability before ordering. The app does not place orders or check stock.
 
-**Wishlist**, **Suggest manga** and **More like this** include shopping links. **Amazon** searches your selected marketplace and **Libristo** searches Google for listings on Libristo.es. Both links use the edition’s ISBN-13 when available. For wishes without an ISBN, the search uses the title and any saved volume, language, publisher and binding.
+**Wishlist**, **Suggest manga** and **More like this** include shopping links. Expand a series to choose a missing or upcoming volume in your saved language. You can also search from the release calendar.
 
-Expand a series to choose a missing or upcoming volume to look up. Release shopping links require a valid catalog ISBN and a known language. For other upcoming volumes, tap the title to check the publisher listing.
+- **Libristo** opens a Google search such as `Libristo Golden Kamuy vol 2` across regional storefronts. For editions in languages other than English, the search also includes the language.
+- **Amazon** searches your selected marketplace by ISBN-13 when available. Otherwise it uses the title and any known volume, language, publisher and binding.
 
 ## AI settings
 

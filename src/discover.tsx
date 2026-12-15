@@ -378,7 +378,7 @@ export function Discover({
                   <a href={b.url} rel="noreferrer" target="_blank">
                     Publisher <ArrowUpRight />
                   </a>
-                  <StoreLinks entry={pickBook(b)} region={region} />
+                  <StoreLinks book={pickBook(b)} region={region} />
                 </div>
                 <WishButton wishes={wishes} book={pickBook(b)} compact />
                 <button onClick={() => add(pickBook(b))}>

@@ -64,6 +64,12 @@ test("omnibus editions list and add paired ranges, never invented singles", asyn
   );
   await page.locator(".series-toggle").click();
   await expect(page.locator(".wanted button")).toHaveCount(3);
+  await expect(
+    page.locator(".shop-edition").getByRole("link", { name: /on Libristo/ }),
+  ).toHaveAttribute(
+    "href",
+    "https://www.google.com/search?q=Libristo+Darling+in+the+Franxx+vol+3-4",
+  );
   await expect(page.locator(".owned-book")).toContainText("9781638581437");
   await page.getByRole("button", { name: "Add volume 3-4" }).click();
   await expect(page.getByLabel("Volume", { exact: true })).toHaveValue("3-4");

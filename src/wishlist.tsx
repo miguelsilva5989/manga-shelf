@@ -199,7 +199,7 @@ export function Wishlist({
             </div>
             <div className="pick-actions">
               <div className="book-links">
-                <StoreLinks entry={b} region={region} />
+                <StoreLinks book={b} region={region} />
               </div>
               <button onClick={() => review({ ...b, id: undefined })}>
                 <Plus />

@@ -362,7 +362,7 @@ test("release reports separate languages, upcoming volumes, gaps and ISBN-prefil
   await card.click();
   await page.getByRole("button", { name: "Check releases" }).click();
   await expect(card).toContainText("Missing · 3");
-  await expect(page.getByText(/Upcoming/)).toContainText("Vol. 4");
+  await expect(page.getByText(/^Upcoming ·/)).toContainText("Vol. 4");
   await expect(page.getByText("Unverified gaps · 1")).toBeVisible();
   await expect(
     page.locator(".series").filter({ hasText: "Spanish" }),
@@ -805,7 +805,7 @@ test("changing provider clears prior key and model, and sends the selected confi
   );
 });
 
-test("release calendar and shopping retain each translation's ISBN when switching marketplaces", async ({
+test("release shopping uses titles for Libristo and preserves the edition on Amazon", async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date("2026-03-01T12:00:00Z"));
@@ -818,7 +818,7 @@ test("release calendar and shopping retain each translation's ISBN when switchin
     isbn: string,
   ) => ({
     id,
-    title: "Orchard",
+    title: "Golden Kamuy",
     kind: "Manga",
     language,
     volume,
@@ -841,7 +841,7 @@ test("release calendar and shopping retain each translation's ISBN when switchin
     },
   });
   const books = [
-    book(1, "en", "1", 2, "2026-04-04", "9781974769148"),
+    book(1, "en", "1", 2, "2026-04-04", "9781421594897"),
     book(2, "es", "1", 2, "2026-03-12", "9788467984484"),
     book(3, "it", "2", 2, "2026-03-14", "9781421536255"),
   ];
@@ -867,14 +867,14 @@ test("release calendar and shopping retain each translation's ISBN when switchin
   );
   await expect(english).toHaveAttribute(
     "href",
-    "https://www.amazon.es/s?k=9781974769148",
+    "https://www.amazon.es/s?k=9781421594897",
   );
   await page.getByLabel("Account", { exact: true }).click();
   await page.getByLabel("Amazon marketplace").selectOption("co.jp");
   await page.getByRole("button", { name: "Save marketplace" }).click();
   await expect(english).toHaveAttribute(
     "href",
-    "https://www.amazon.co.jp/s?k=9781974769148",
+    "https://www.amazon.co.jp/s?k=9781421594897",
   );
   await expect(spanish).toHaveAttribute(
     "href",
@@ -882,29 +882,42 @@ test("release calendar and shopping retain each translation's ISBN when switchin
   );
   await tray.getByRole("button", { name: /All dates/ }).click();
   await expect(releases).toHaveCount(5);
-  await expect(tray.locator(".order-link")).toHaveCount(4);
+  await expect(tray.locator(".order-link")).toHaveCount(10);
   await expect(
-    tray.getByRole("link", { name: /in Spanish on Libristo/ }),
+    releases.first().getByRole("link", { name: /in Spanish on Libristo/ }),
   ).toHaveAttribute(
     "href",
-    "https://www.google.com/search?q=site%3Alibristo.es+9788467984484",
+    "https://www.google.com/search?q=Libristo+Golden+Kamuy+vol+2+Spanish",
   );
-  await expect(releases.last().getByRole("link")).toHaveAttribute(
-    "href",
-    "https://example.org/later",
-  );
+  await expect(
+    releases
+      .last()
+      .getByRole("link", { name: /Golden Kamuy/ })
+      .first(),
+  ).toHaveAttribute("href", "https://example.org/later");
   await tray.getByRole("button", { name: /Upcoming releases/ }).click();
   await expect(releases.first()).toBeHidden();
   await page.locator(".series").filter({ hasText: "English" }).click();
   await expect(
     page.locator(".shop-edition").getByRole("link", { name: /on Amazon/ }),
-  ).toHaveAttribute("href", "https://www.amazon.co.jp/s?k=9781974769148");
+  ).toHaveAttribute("href", "https://www.amazon.co.jp/s?k=9781421594897");
   await expect(
     page.locator(".shop-edition").getByRole("link", { name: /on Libristo/ }),
   ).toHaveAttribute(
     "href",
-    "https://www.google.com/search?q=site%3Alibristo.es+9781974769148",
+    "https://www.google.com/search?q=Libristo+Golden+Kamuy+vol+2",
   );
+  await page.getByLabel("Volume to find in stores").selectOption("8");
+  const shop = page.locator(".shop-edition");
+  await expect(shop.getByRole("link", { name: /on Libristo/ })).toHaveAttribute(
+    "href",
+    "https://www.google.com/search?q=Libristo+Golden+Kamuy+vol+8",
+  );
+  await expect(shop.getByRole("link", { name: /on Amazon/ })).toHaveAttribute(
+    "href",
+    "https://www.amazon.co.jp/s?k=Golden+Kamuy+Vol.+8+English+Publisher",
+  );
+  await expect(shop).not.toContainText("ISBN");
   await page.reload();
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(

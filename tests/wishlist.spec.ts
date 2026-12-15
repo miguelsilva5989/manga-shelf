@@ -42,7 +42,7 @@ test("mature romantic comedy uses tone, not just age or fantasy", async ({
   );
   await expect(pick.getByRole("link", { name: /on Libristo/ })).toHaveAttribute(
     "href",
-    "https://www.google.com/search?q=site%3Alibristo.es+9781648277856",
+    "https://www.google.com/search?q=Libristo+The+Witches+of+Adamas+vol+1",
   );
   await expect(pick.getByRole("link", { name: /Publisher/ })).toBeVisible();
   await expect(dialog).not.toContainText("Hell’s Paradise");
@@ -185,10 +185,13 @@ test("wishlist art and shopping follow the saved edition and marketplace", async
     .poll(() => cover.evaluate((img) => (img as HTMLImageElement).naturalWidth))
     .toBe(100);
   await expect(rows.nth(1).getByLabel("Cover unavailable")).toBeVisible();
-  for (const [i, search] of [
-    "9798897655687",
-    "Pluma & tinta Vol. 3 Spanish Editorial Hardcover",
-    "A series",
+  for (const [i, [search, titleSearch]] of [
+    ["9798897655687", "Libristo I Don’t Know, Yoshida vol 1"],
+    [
+      "Pluma & tinta Vol. 3 Spanish Editorial Hardcover",
+      "Libristo Pluma & tinta vol 3 Spanish",
+    ],
+    ["A series", "Libristo A series"],
   ].entries()) {
     const amazon = rows.nth(i).getByRole("link", { name: /on Amazon.co.uk/ });
     const libristo = rows.nth(i).getByRole("link", { name: /on Libristo/ });
@@ -199,7 +202,7 @@ test("wishlist art and shopping follow the saved edition and marketplace", async
     await expect(libristo).toHaveAttribute(
       "href",
       "https://www.google.com/search?" +
-        new URLSearchParams({ q: "site:libristo.es " + search }),
+        new URLSearchParams({ q: titleSearch }),
     );
     for (const link of [amazon, libristo])
       await expect(link).toHaveAttribute("target", "_blank");

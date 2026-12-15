@@ -63,9 +63,9 @@ export function StoreSettings({
         </select>
       </label>
       <p>
-        Applies across your devices. Amazon and Google searches on Libristo.es
-        use your edition’s ISBN. Check the language and format on the listing
-        before ordering.
+        Applies across your devices. Amazon uses the ISBN when available.
+        Libristo opens a Google search by title and volume. Check the language
+        and format before ordering.
       </p>
       {error && <p role="alert">{error}</p>}
       <button type="submit" disabled={saving || draft === region}>
@@ -84,9 +84,7 @@ export function ShoppingOptions({
 }) {
   const [selected, setSelected] = useState(0);
   const language = languages[group.first.language || ""];
-  const options = [...group.missing, ...group.upcoming].filter((v) =>
-    validCode(v.isbn),
-  );
+  const options = [...group.missing, ...group.upcoming];
   const entry = options.find((v) => v.number === selected) ?? options[0];
   if (!language || !entry) return null;
   return (
@@ -103,8 +101,8 @@ export function ShoppingOptions({
           </option>
         ))}
       </select>
-      <StoreLinks entry={entry} language={language} region={region} />
-      <span>ISBN {entry.isbn}</span>
+      <StoreLinks book={group.first} release={entry} region={region} />
+      {validCode(entry.isbn) && <span>ISBN {entry.isbn}</span>}
     </div>
   );
 }
@@ -239,11 +237,7 @@ export function ReleaseTray({
                       },
                     )}
                   </time>
-                  <StoreLinks
-                    entry={entry}
-                    region={region}
-                    language={language}
-                  />
+                  <StoreLinks book={book} release={entry} region={region} />
                 </div>
               </div>
             </article>

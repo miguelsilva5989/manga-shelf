@@ -8,28 +8,41 @@ import {
 } from "./books";
 
 export function StoreLinks({
-  entry,
+  book,
+  release,
   region,
-  language,
 }: {
-  entry: Book | Release;
+  book: Book;
+  release?: Release;
   region: string;
-  language?: string;
 }) {
-  const book = "title" in entry;
-  const exact = validCode(entry.isbn);
-  if (!book && (!language || !exact)) return null;
-  const lang = book ? languages[entry.language || ""] : language;
-  const volume = book ? entry.volume : releaseVolume(entry);
-  const title = book ? entry.title : "";
-  const query = exact
-    ? entry.isbn
-    : book
-      ? [title, volume && "Vol. " + volume, lang, entry.edition, entry.binding]
-          .filter(Boolean)
-          .join(" ")
-      : "";
-  if (!query) return null;
+  const language = languages[book.language || ""];
+  if (!book.title.trim() || (release && !language)) return null;
+  const volume = release ? releaseVolume(release) : book.volume;
+  // A missing volume must never inherit the ISBN of an owned volume.
+  const isbn = release ? release.isbn : book.isbn;
+  const exact = validCode(isbn);
+  const amazon = exact
+    ? isbn
+    : [
+        book.title,
+        volume && "Vol. " + volume,
+        language,
+        book.inferred || book.edition,
+        book.binding,
+      ]
+        .filter(Boolean)
+        .join(" ");
+  // Keep the search broad across Libristo storefronts. Include the language
+  // for translations other than the default English edition.
+  const libristo = [
+    "Libristo",
+    book.title,
+    volume && "vol " + volume,
+    book.language !== "en" && language,
+  ]
+    .filter(Boolean)
+    .join(" ");
   const shops = [
     {
       name: "Amazon." + region,
@@ -37,54 +50,44 @@ export function StoreLinks({
         "https://www.amazon." +
         region +
         "/s?" +
-        new URLSearchParams({ k: query }),
+        new URLSearchParams({ k: amazon }),
+      hint: exact
+        ? [language, "ISBN " + isbn].filter(Boolean).join(" · ")
+        : amazon,
+      suffix: exact ? " by ISBN " + isbn : "",
     },
     {
       name: "Libristo",
       url:
-        "https://www.google.com/search?" +
-        new URLSearchParams({ q: "site:libristo.es " + query }),
+        "https://www.google.com/search?" + new URLSearchParams({ q: libristo }),
+      hint: "Search Google for “" + libristo + "”",
+      suffix: " via Google",
     },
   ];
   const description = [
-    title,
+    book.title,
     volume && "volume " + volume,
-    lang && "in " + lang,
+    language && "in " + language,
   ]
     .filter(Boolean)
     .join(" ");
   return (
     <>
-      {shops.map(({ name, url }) => {
-        const hint =
-          name === "Libristo" ? " · Google search on Libristo.es" : "";
-        return (
-          <a
-            key={name}
-            className="order-link"
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={
-              "Find " +
-              description +
-              " on " +
-              name +
-              (exact ? " by ISBN " + query : "") +
-              hint
-            }
-            title={
-              (exact
-                ? [lang, "ISBN " + query].filter(Boolean).join(" · ")
-                : query) + hint
-            }
-          >
-            {!book && <ShoppingBag />}
-            {name}
-            <ArrowUpRight />
-          </a>
-        );
-      })}
+      {shops.map(({ name, url, hint, suffix }) => (
+        <a
+          key={name}
+          className="order-link"
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={"Find " + description + " on " + name + suffix}
+          title={hint}
+        >
+          {release && <ShoppingBag />}
+          {name}
+          <ArrowUpRight />
+        </a>
+      ))}
     </>
   );
 }
