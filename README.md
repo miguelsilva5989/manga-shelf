@@ -65,9 +65,11 @@ Setting `SHELF_HOST` enables sign-in and binds HTTP to all interfaces on port 74
 
 ## Library tools
 
+Use the top navigation bar to open the value estimate, release inbox, achievement gallery and import/export tools. On phones these controls sit just under the logo.
+
 - **Estimated value** starts with editable EUR replacement costs by format. Unknown bindings use the paperback rate. Adjust a price per series to override the defaults. USD can also use available print prices collected from VIZ and Yen Press listings. Each currency has its own rates. The estimate does not track exchange rates, resale prices or condition.
 - **Release notifications** lists unowned books from the last 30 days through the next seven days. Read status stays on this browser. Enable optional device alerts over HTTPS for reminders seven days before release and on release day. On iPhone, add the app to your Home Screen and launch it there. The server checks every 30 minutes from 09:00 to 21:00 using the UTC offset at enrollment. Dates depend on saved catalog reports. Web Push sends encrypted alerts through the browser’s push service. Subscriptions and signing keys stay in PostgreSQL. Turn off alerts on each device before sharing it.
-- **Collection achievements** tracks eight milestones based on your current library.
+- **Collection achievements** tracks 40 badges across library size, series runs, special editions, languages and shelf care. Choose **Next up** to see your closest goals or **Unlocked** to browse earned badges. Progress reflects your current library. Consecutive runs start at volume 1 and stay within a single edition. The caught-up badges require a complete release report, at least two released volumes and no gaps.
 - **Import / export** transfers book metadata and custom shelf labels as CSV or JSON. Preview the changes, then confirm to add new books. Existing ISBNs and matching volumes are skipped. Imports accept up to 10,000 rows and 8 MiB. CSV needs `title` and `volume` headers. Other fields are `edition`, `language`, `kind`, `binding`, `isbn` and `label`. Use a blank volume for one-shots. JSON uses an array of objects with the same text fields. Use a database backup to keep uploaded photos, preferences and account information.
 
 ## Covers and release checks

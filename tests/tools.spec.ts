@@ -147,3 +147,101 @@ test("CSV import preview skips duplicates and exports a portable one-shot", asyn
         await request.delete("/api/books/" + b.id, { headers });
   }
 });
+
+test("navbar groups library tools and achievements track separate editions", async ({
+  page,
+}) => {
+  const checks = {
+    source: "Catalog",
+    url: "https://example.org",
+    checked: "2026-01-01",
+    partial: true,
+    releases: [1, 2, 3, 4, 5].map((number) => ({
+      number,
+      date: "2025-01-01",
+      isbn: "",
+      url: "https://example.org",
+    })),
+  };
+  const make = (id: number, volume: string, language = "en") => ({
+    id,
+    title: "Test series",
+    volume,
+    language,
+    edition: "Press",
+    kind: "Manhwa",
+    artwork: true,
+    isbn: "",
+  });
+  const books = [
+    { ...make(1, "1"), report: checks },
+    make(2, "2"),
+    make(3, "3"),
+    make(4, "4"),
+    make(5, "5", "es"),
+    { ...make(6, ""), title: "One-shot A" },
+    { ...make(7, ""), title: "One-shot B" },
+  ];
+  await page.route("**/api/books", (route) => route.fulfill({ json: books }));
+  await page.route("**/api/books/*/cover*", (route) =>
+    route.fulfill({ path: "public/192.png" }),
+  );
+  await page.goto("/");
+  const refresh = () =>
+    page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await refresh();
+  const tools = page
+    .getByRole("banner")
+    .getByRole("navigation", { name: "Library tools" });
+  await expect(tools.getByRole("button")).toHaveCount(4);
+  await expect(page.locator("main .library-tools")).toHaveCount(0);
+  for (const width of [
+    320, 375, 430, 625, 826, 986, 1071, 1151, 1241, 1281, 1366,
+  ]) {
+    await page.setViewportSize({ width, height: 844 });
+    const fits = await tools.evaluate((nav) => {
+      const bar = nav.parentElement!.getBoundingClientRect();
+      const controls = Array.from(nav.parentElement!.querySelectorAll("button"))
+        .map((b) => b.getBoundingClientRect())
+        .filter((r) => r.width);
+      return (
+        bar.height <= 120 &&
+        controls.every(
+          (r) => r.left >= bar.left - 1 && r.right <= bar.right + 1,
+        )
+      );
+    });
+    expect(fits, "navigation width " + width).toBe(true);
+  }
+  await page.setViewportSize({ width: 375, height: 844 });
+  await tools.getByRole("button", { name: /Collection achievements/ }).click();
+  const dialog = page.getByRole("dialog");
+  const badge = (name: string) =>
+    dialog
+      .locator(".award")
+      .filter({ has: page.getByText(name, { exact: true }) });
+  await expect(dialog.locator(".award")).toHaveCount(40);
+  await expect(badge("Parallel worlds")).toHaveAttribute(
+    "data-complete",
+    "true",
+  );
+  await expect(badge("One-shot wonder")).toHaveAttribute(
+    "data-complete",
+    "true",
+  );
+  await expect(badge("In a row")).toContainText("4 / 5");
+  await expect(badge("Caught up")).toHaveAttribute("data-complete", "false");
+  await dialog.getByRole("button", { name: "Next up" }).click();
+  await expect(dialog.locator(".award").first()).toContainText("In a row");
+  await expect(dialog.locator(".award[data-complete=true]")).toHaveCount(0);
+  books.push(make(8, "5"));
+  await refresh();
+  await expect(badge("In a row")).toHaveCount(0);
+  await expect(badge("Caught up")).toHaveCount(1);
+  checks.partial = false;
+  await refresh();
+  await expect(badge("Caught up")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Unlocked", exact: true }).click();
+  await expect(badge("Caught up")).toHaveCount(1);
+  await expect(dialog.locator(".award[data-complete=false]")).toHaveCount(0);
+});

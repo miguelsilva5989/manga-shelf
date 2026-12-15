@@ -6,8 +6,6 @@ import {
   Wallet,
   Trophy,
   Download,
-  Check,
-  PawPrint,
 } from "lucide-react";
 import {
   api,
@@ -18,7 +16,7 @@ import {
   type Collection,
 } from "./books";
 import { Modal } from "./modal";
-import { ShelfKitten } from "./collection";
+import { achievements, Achievements } from "./achievements";
 import { Alerts, releaseAlerts } from "./notifications";
 
 const presets = {
@@ -325,28 +323,6 @@ function Transfer({
   );
 }
 
-function achievements(books: Book[], groups: Collection[]) {
-  return [
-    ["First paw print", books.length, 1, "books"],
-    ["Shelf explorer", groups.length, 10, "collections"],
-    ["One-shot wonder", books.filter((b) => !b.volume).length, 2, "one-shots"],
-    [
-      "World reader",
-      new Set(books.map((b) => b.language).filter(Boolean)).size,
-      2,
-      "languages",
-    ],
-    [
-      "Long story",
-      Math.max(0, ...groups.map((g) => g.items.length)),
-      10,
-      "books in one collection",
-    ],
-    ["Cozy library", books.length, 50, "books"],
-    ["Century cat", books.length, 100, "books"],
-    ["Grand librarian", books.length, 500, "books"],
-  ] as const;
-}
 const headings = {
   notifications: "Release notifications",
   achievements: "Collection achievements",
@@ -370,8 +346,9 @@ export function LibraryTools({
   );
   const [value, setValue] = useState(initial);
   const { money, total } = estimate(groups, value);
-  const awards = achievements(books, groups);
-  const unlocked = awards.filter(([, n, goal]) => n >= goal).length;
+  const categories = achievements(books, groups);
+  const awards = categories.flatMap((c) => c.awards);
+  const unlocked = awards.filter((a) => a.unlocked).length;
   const events = releaseAlerts(groups);
   const [seen, setSeen] = useState<string[]>(() => {
     try {
@@ -436,7 +413,11 @@ export function LibraryTools({
         </button>
       </nav>
       {panel && (
-        <Modal title={headings[panel]} close={close}>
+        <Modal
+          title={headings[panel]}
+          close={close}
+          wide={panel === "achievements"}
+        >
           {panel === "valuation" && (
             <ValueEditor
               groups={groups}
@@ -469,32 +450,7 @@ export function LibraryTools({
               }}
             />
           )}
-          {panel === "achievements" && (
-            <section className="utility">
-              <div className="awards-head">
-                <ShelfKitten />
-                <strong>
-                  {unlocked} of {awards.length} unlocked
-                </strong>
-              </div>
-              {awards.map(([name, n, goal, unit]) => (
-                <div key={name} className="award" data-complete={n >= goal}>
-                  {n >= goal ? <Check /> : <PawPrint />}
-                  <div>
-                    <strong>{name}</strong>
-                    <small>
-                      {Math.min(n, goal)} / {goal} {unit}
-                    </small>
-                    <progress
-                      aria-label={name}
-                      max={goal}
-                      value={Math.min(n, goal)}
-                    />
-                  </div>
-                </div>
-              ))}
-            </section>
-          )}
+          {panel === "achievements" && <Achievements categories={categories} />}
         </Modal>
       )}
     </>

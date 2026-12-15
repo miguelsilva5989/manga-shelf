@@ -1,0 +1,176 @@
+.achievements {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.awards-head {
+  display: flex;
+  align-items: center;
+  padding: 14px 18px;
+  border-radius: 16px;
+  gap: 16px;
+  background: linear-gradient(
+    112deg,
+    color-mix(in srgb, var(--accent) 12%, var(--surface)),
+    var(--quiet)
+  );
+}
+.awards-head .kitten {
+  width: 76px;
+  height: auto;
+  flex-shrink: 0;
+}
+.awards-head strong {
+  font: 750 19px var(--display);
+  letter-spacing: -0.4px;
+}
+.awards-head > div,
+.award > div {
+  flex: 1;
+  min-width: 0;
+}
+.achievements progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: none;
+  border-radius: 20px;
+  background: var(--line);
+  color: var(--accent);
+  margin-top: 8px;
+  overflow: hidden;
+}
+.achievements progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.achievements progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 20px;
+}
+.achievements progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 20px;
+}
+.award-filters {
+  display: flex;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--quiet);
+}
+.award-filters button {
+  flex: 1;
+  min-height: 37px;
+  background: none;
+  border: 0;
+  color: var(--soft);
+  font-size: 13px;
+  padding: 6px;
+}
+.award-filters button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 1px 5px #0b0b151a;
+}
+.award-filters button:hover {
+  color: var(--red);
+}
+.award-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font: 750 18px var(--display);
+  letter-spacing: -0.3px;
+}
+.award-group h3 span {
+  color: var(--soft);
+  font:
+    600 12px DM,
+    sans-serif;
+}
+.award-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 257px), 1fr));
+  gap: 9px;
+}
+.award {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border-radius: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+.award-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 13px;
+  color: var(--soft);
+  background: var(--quiet);
+}
+.award-icon svg {
+  width: 21px;
+  height: 21px;
+}
+.award-icon svg + svg {
+  position: absolute;
+  bottom: -3px;
+  right: -3px;
+  padding: 2px;
+  border-radius: 50%;
+  width: 17px;
+  height: 17px;
+  stroke-width: 3.3;
+  color: white;
+  background: #237653;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.award-group {
+  --badge: #ffd39e;
+}
+.award-group:nth-of-type(2) {
+  --badge: #ffc0b0;
+}
+.award-group:nth-of-type(3) {
+  --badge: #d7c6ff;
+}
+.award-group:nth-of-type(4) {
+  --badge: #addbfd;
+}
+.award-group:nth-of-type(5) {
+  --badge: #a5e8d0;
+}
+.award[data-complete="true"] .award-icon {
+  background: var(--badge);
+  color: #392829;
+}
+.award-detail,
+.achievements p {
+  display: block;
+  color: var(--soft);
+  font:
+    500 12px/1.45 DM,
+    sans-serif;
+  margin: 3px 0 0;
+}
+.award progress {
+  height: 4px;
+}
+@media (max-width: 400px) {
+  .awards-head {
+    padding: 13px;
+    gap: 10px;
+  }
+  .awards-head .kitten {
+    width: 57px;
+  }
+  .awards-head strong {
+    font-size: 17px;
+  }
+}

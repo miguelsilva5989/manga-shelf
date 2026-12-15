@@ -451,10 +451,25 @@ function Library({
             <img src="/icon.svg" alt="" />
             Manga Shelf
           </div>
+          <LibraryTools
+            initial={valuation}
+            books={books}
+            groups={groups}
+            finished={(msg) => {
+              setMessage(msg);
+              setFilter(false);
+              setQuery("");
+              void refresh().catch(() =>
+                setMessage("Imported. Reload to see your books."),
+              );
+            }}
+          />
           <div className="actions">
             {hosted && (
               <button
                 className="phone home-url"
+                aria-label="Open on phone"
+                title="Open on phone"
                 onClick={() => open("homeLink")}
               >
                 <Smartphone />
@@ -465,6 +480,7 @@ function Library({
               <button
                 className="phone"
                 aria-label="Pair phone"
+                title="Pair phone"
                 onClick={() => open("phone")}
               >
                 <Smartphone />
@@ -575,19 +591,6 @@ function Library({
             </div>
           </section>
         </div>
-        <LibraryTools
-          initial={valuation}
-          books={books}
-          groups={groups}
-          finished={(msg) => {
-            setMessage(msg);
-            setFilter(false);
-            setQuery("");
-            void refresh().catch(() =>
-              setMessage("Imported. Reload to see your books."),
-            );
-          }}
-        />
         <ReleaseTray groups={groups} region={region} />
         <CoverStatus
           books={books}
