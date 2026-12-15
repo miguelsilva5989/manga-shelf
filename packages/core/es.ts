@@ -135,6 +135,10 @@ export default {
   Organize: "Organizar",
   "Check releases": "Ver novedades",
   "Checking releases…": "Consultando…",
+  "Unverified gaps": "Huecos sin confirmar",
+  "{checked} of {total} listings checked": "{checked} de {total} fichas consultadas",
+  "You can close this window. The check will continue.":
+    "Puedes cerrar esta ventana. La consulta continuará.",
   "Apply to {books}": "Aplicar a {books}",
   "{count} volume": "{count} tomo",
   "{count} volumes": "{count} tomos",

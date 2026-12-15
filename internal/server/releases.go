@@ -41,10 +41,11 @@ func (s *shelf) releaseWorker(ctx context.Context) {
 			books, err = s.Books(ctx)
 			for _, b := range books {
 				if b.ID == id && b.Language != "" {
-					var report *Report
-					report, err = s.refreshReleases(ctx, books, b, 4*time.Minute)
-					if err == nil {
-						log.Printf("operation=releases entries=%d partial=%t", len(report.Releases), report.Partial)
+					job := s.startReleaseCheck(books, b)
+					select {
+					case <-ctx.Done():
+						return
+					case <-job.done:
 					}
 					break
 				}

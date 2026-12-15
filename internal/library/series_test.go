@@ -40,3 +40,16 @@ func TestOmnibusAndStandalone(t *testing.T) {
 		t.Fatal(c)
 	}
 }
+
+func TestPartialReportShowsEarlierUnverifiedNumbers(t *testing.T) {
+	c := Collection{Owned: map[string]string{"1": ""}, Report: &Report{Partial: true, Checked: "2026-12-15", Releases: []Release{
+		{Number: 1, Published: true}, {Number: 7, Published: true}, {Number: 23, Date: "2027-01-01"},
+	}}}
+	if c.PossibleGaps() != 5 {
+		t.Fatal(c.PossibleGaps())
+	}
+	c.Report.Releases[1].Volume = "7-8"
+	if c.PossibleGaps() != 0 {
+		t.Fatal("split an omnibus")
+	}
+}

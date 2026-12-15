@@ -40,25 +40,30 @@ func (s *shelf) check(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "Choose a language for this collection first.")
 		return
 	}
-	report, err := s.refreshReleases(r.Context(), books, b, 75*time.Second)
-	if errors.Is(err, errNoReleases) {
-		if _, enabled := s.catalogProvider(); enabled {
-			problem(w, 422, "No verified releases yet. AI-assisted matching is on. The catalog will retry automatically. An ISBN can help verify this edition.")
-		} else {
-			problem(w, 422, "No verified match yet. Check the printed title, language and publisher. We’ll retry automatically.")
+	job := s.startReleaseCheck(books, b)
+	if r.Header.Get("Prefer") == "respond-async" {
+		reply(w, http.StatusAccepted, checkStatus{Checking: true})
+		return
+	}
+	// Older clients expect the report itself. A timeout only ends their wait.
+	select {
+	case <-r.Context().Done():
+		return
+	case <-time.After(75 * time.Second):
+		reply(w, http.StatusAccepted, checkStatus{Checking: true})
+	case <-job.done:
+		if job.err != nil {
+			code, message := s.releaseError(job.err)
+			problem(w, code, message)
+			return
 		}
-		return
+		reply(w, 200, job.report)
 	}
-	if err != nil {
-		problem(w, 503, "Unable to refresh releases just now.")
-		return
-	}
-	reply(w, 200, report)
 }
 
 var errNoReleases = errors.New("no matching releases")
 
-func (s *shelf) refreshReleases(parent context.Context, books []Book, b Book, timeout time.Duration) (*Report, error) {
+func (s *shelf) refreshReleases(parent context.Context, books []Book, b Book, timeout time.Duration, progress func(string, int, int)) (*Report, error) {
 	if b.Inferred != "" {
 		b.Edition = b.Inferred
 	}
@@ -87,15 +92,17 @@ func (s *shelf) refreshReleases(parent context.Context, books []Book, b Book, ti
 		}
 		report = catalog.BundleReport(ctx, b, bundles, today)
 	} else {
-		report = catalog.Publisher(ctx, b, owned, prior, today)
+		report = catalog.Publisher(ctx, b, owned, prior, today, progress)
 		if !catalog.SoloComic(b) && catalog.Slug(b.Title) != "solo-leveling" && report == nil && (prior == nil || prior.Source == "Open Library") {
+			progress("Open Library", 0, 0)
 			report = catalog.OpenLibrary(ctx, b, owned, today)
 		}
 	}
 	if report == nil {
+		progress("", 0, 0)
 		report = s.repairCatalog(ctx, b, owned, bundles, prior, today)
 	}
-	if report == nil || (prior != nil && prior.Source == report.Source && len(report.Releases) < len(prior.Releases)) {
+	if report == nil {
 		return nil, errNoReleases
 	}
 	sort.Slice(report.Releases, func(i, j int) bool { return report.Releases[i].Number < report.Releases[j].Number })
@@ -103,12 +110,40 @@ func (s *shelf) refreshReleases(parent context.Context, books []Book, b Book, ti
 	if err != nil {
 		return nil, err
 	}
-	_, err = s.DB.ExecContext(parent, `INSERT INTO collections(title,edition,language,kind,report,next_check)
- VALUES(lower($1),lower($2),$3,$4,$5,now()+CASE WHEN $6 THEN interval '1 hour' ELSE interval '1 day' END)
- ON CONFLICT(title,edition,language,kind) DO UPDATE SET report=excluded.report,next_check=excluded.next_check`, b.Title, b.Edition, b.Language, b.Kind, data, report.Partial)
+	// Compare against the row at write time. The snapshot taken before the
+	// network calls may predate a more complete result from another worker.
+	result, err := s.DB.ExecContext(parent, saveReportSQL, b.Title, b.Edition, b.Language, b.Kind, data, report.Partial)
 	if err != nil {
 		return nil, err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return nil, err
+	}
+	if rows == 0 {
+		// A partial response omitted already verified releases. Keep the
+		// stronger report and don't claim this attempt verified it again.
+		return nil, errIncomplete
 	}
 	_, err = s.DB.ExecContext(parent, `UPDATE volumes SET next_lookup=NULL WHERE lower(title)=lower($1) AND lower(edition)=lower($2) AND language=$3 AND kind=$4 AND artwork IS NULL AND cover IS NULL`, b.Title, b.Edition, b.Language, b.Kind)
 	return report, err
 }
+
+var errIncomplete = errors.New("incomplete release check")
+
+const saveReportSQL = `INSERT INTO collections(title,edition,language,kind,report,next_check)
+ VALUES(lower($1),lower($2),$3,$4,$5,now()+CASE WHEN $6 THEN interval '1 hour' ELSE interval '1 day' END)
+ ON CONFLICT(title,edition,language,kind) DO UPDATE SET report=excluded.report,next_check=excluded.next_check
+ WHERE collections.report IS NULL OR (
+   (NOT $6 OR collections.report->>'partial'='true'
+    OR jsonb_array_length(excluded.report->'releases') > jsonb_array_length(collections.report->'releases'))
+   AND NOT EXISTS (
+     SELECT coalesce(nullif(v->>'volume',''),v->>'number')
+       FROM jsonb_array_elements(collections.report->'releases') v
+       WHERE v->>'published'='true' OR nullif(v->>'date','')<=collections.report->>'checked'
+     EXCEPT
+     SELECT coalesce(nullif(v->>'volume',''),v->>'number')
+       FROM jsonb_array_elements(excluded.report->'releases') v
+       WHERE v->>'published'='true' OR nullif(v->>'date','')<=excluded.report->>'checked'
+   )
+ )`

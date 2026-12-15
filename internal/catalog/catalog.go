@@ -123,7 +123,7 @@ func publisherPage(ctx context.Context, address string) string {
 	return string(data)
 }
 
-func Publisher(ctx context.Context, b Book, owned map[int]string, prior *Report, today string) *Report {
+func Publisher(ctx context.Context, b Book, owned map[int]string, prior *Report, today string, progress func(string, int, int)) *Report {
 	if b.Kind != "Manga" && !SoloComic(b) && !yenNovel(b) {
 		return nil
 	}
@@ -226,12 +226,15 @@ func Publisher(ctx context.Context, b Book, owned map[int]string, prior *Report,
 	report := &Report{Source: source, URL: address, Checked: today}
 	delay := time.Second
 	if source == "VIZ" {
-		delay = 4 * time.Second
+		delay = 2 * time.Second
 	}
 	tick := time.NewTicker(delay)
 	defer tick.Stop()
 	matched := false
-	for _, entry := range entries {
+	for i, entry := range entries {
+		if progress != nil {
+			progress(source, i, len(entries))
+		}
 		v, ok := cached[entry.URL]
 		if entry.Date != "" {
 			v, ok = entry, true

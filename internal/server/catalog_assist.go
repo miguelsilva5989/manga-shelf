@@ -111,7 +111,7 @@ func (s *shelf) repairCatalog(ctx context.Context, b Book, owned map[int]string,
 			}
 		}
 	} else {
-		report = catalog.Publisher(ctx, alternate, owned, prior, today)
+		report = catalog.Publisher(ctx, alternate, owned, prior, today, nil)
 		if report == nil && !catalog.SoloComic(alternate) && catalog.Slug(alternate.Title) != "solo-leveling" {
 			report = catalog.OpenLibrary(ctx, alternate, owned, today)
 		}

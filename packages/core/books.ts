@@ -157,9 +157,16 @@ export function group(books: Book[]) {
           !ownedVolumes.has(releaseVolume(v)),
       ) ?? [];
     const missing = released.filter((v) => !ownedVolumes.has(releaseVolume(v)));
-    const possibleGaps = gaps.filter(
-      (n) => !report?.releases.some((v) => v.number === n),
-    );
+    // A partial catalog can skip earlier books even when only vol. 1 is
+    // owned. Never use these hints for purchases or "Add all previous".
+    const known = new Set(report?.releases.map((v) => v.number));
+    const possibleGaps = gaps.filter((n) => !known.has(n));
+    if (report?.partial && !report.releases.some((v) => v.volume)) {
+      const latest = Math.max(0, ...released.map((v) => v.number).filter((n) => n <= 2500));
+      for (let n = Math.max(0, ...numbers) + 1; n < latest; n++) {
+        if (!known.has(n)) possibleGaps.push(n);
+      }
+    }
     return {
       items,
       gaps,

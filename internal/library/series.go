@@ -99,13 +99,19 @@ func (c *Collection) PossibleGaps() int {
 			maximum = n
 		}
 	}
-	if maximum < 2 {
-		return 0
-	}
 	known := map[int]bool{}
 	if c.Report != nil {
+		lastRelease := 0
+		omnibus := false
 		for _, v := range c.Report.Releases {
 			known[v.Number] = true
+			omnibus = omnibus || v.Volume != ""
+			if v.Number <= 2500 && (v.Published || v.Date != "" && v.Date <= c.Report.Checked) {
+				lastRelease = max(lastRelease, v.Number)
+			}
+		}
+		if c.Report.Partial && !omnibus {
+			maximum = max(maximum, lastRelease)
 		}
 	}
 	count := 0

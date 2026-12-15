@@ -31,6 +31,7 @@ type shelf struct {
 	asking          chan struct{}
 	assistant       assistant.Provider
 	pairing         phoneAccess
+	checks          releaseJobs
 }
 
 // OpenDatabase prepares the schema for the web app and account provisioning.
@@ -155,6 +156,7 @@ func Run(db *sql.DB, views fs.FS) error {
 	api.HandleFunc("PUT /api/books/{id}/collection", s.organize)
 	api.HandleFunc("POST /api/books/{id}/retry-cover", s.retryCover)
 	api.HandleFunc("POST /api/books/{id}/check", s.check)
+	api.HandleFunc("GET /api/books/{id}/check-status", s.releaseStatus)
 	for _, method := range []string{"GET", "PUT", "DELETE"} {
 		api.HandleFunc(method+" /api/books/{id}/cover", s.cover)
 	}

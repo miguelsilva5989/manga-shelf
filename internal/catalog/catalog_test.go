@@ -115,11 +115,11 @@ func TestIvreaSpanishCount(t *testing.T) {
 
 func TestDeluxeEdition(t *testing.T) {
 	b := Book{Title: "Hellsing Deluxe", Edition: "Dark Horse", Language: "en", Kind: "Manga"}
-	r := Publisher(context.Background(), b, map[int]string{1: ""}, nil, "2026-12-15")
+	r := Publisher(context.Background(), b, map[int]string{1: ""}, nil, "2026-12-15", nil)
 	if r == nil || len(r.Releases) != 3 || r.Releases[0].ISBN != "9781506715537" {
 		t.Fatal(r)
 	}
-	if Publisher(context.Background(), b, map[int]string{1: "9781506738505"}, nil, "2026-12-15") != nil {
+	if Publisher(context.Background(), b, map[int]string{1: "9781506738505"}, nil, "2026-12-15", nil) != nil {
 		t.Fatal("mixed paperback and deluxe")
 	}
 }

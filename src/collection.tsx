@@ -1,3 +1,4 @@
+import { ReleaseProgress, useReleaseCheck } from "./release-check";
 import { AskButton } from "./ask-context";
 import { t, quantity } from "./i18n";
 import { hint } from "./help";
@@ -847,13 +848,15 @@ function Series({
   const owned = oneShot
     ? standaloneLabel(first)
     : quantity(items.length, "{count} volume", "{count} volumes");
+  const check = useReleaseCheck(prefix, seriesOpen && !!language && !oneShot, !!report, refresh);
   const last = released.at(-1);
   const subtitle = missing.length
     ? t("Missing") +
       " · " +
       (omnibus
         ? missing.map(releaseVolume).join(", ")
-        : ranges(missing.map((v) => v.number)))
+        : ranges(missing.map((v) => v.number))) +
+      (report?.partial && possibleGaps.length ? " · " + t("Unverified gaps") + " " + ranges(possibleGaps) : "")
     : possibleGaps.length
       ? t("Possible gaps") + " · " + ranges(possibleGaps)
       : report && !report.partial && released.length
@@ -987,20 +990,15 @@ function Series({
                 <button
                   className="check-catalog"
                   {...hint("Check releases")}
-                  disabled={!!busy}
-                  onClick={() =>
-                    language
-                      ? run("Checking releases…", async () => {
-                          await api(prefix + "/check", { method: "POST" });
-                        })
-                      : startOrganizing()
-                  }
+                  disabled={!!busy || check.status.checking}
+                  onClick={language ? check.start : startOrganizing}
                 >
                   <RefreshCw />
-                  {t(busy || (language ? "Check releases" : "Set language"))}
+                  {t(check.status.checking ? "Checking releases…" : language ? "Check releases" : "Set language")}
                 </button>
               )}
             </div>
+            <ReleaseProgress status={check.status} />
             {draft && (
               <form
                 className="organize"
@@ -1291,7 +1289,7 @@ function Series({
                           <ArrowUpRight />
                         </a>{" "}
                         · {t("Checked")} {date(report.checked)}
-                        {report.partial ? " · Partial catalog" : ""}
+                        {report.partial ? " · " + t("Partial catalog") : ""}
                       </p>
                       {report.alias && (
                         <p>
@@ -1347,7 +1345,7 @@ function Series({
                         </p>
                       ))}
                     </>
-                  ) : (
+                  ) : check.status.checking || check.status.error ? null : (
                     <p>
                       {language
                         ? t("Releases are checked automatically. You can also check this edition now.")
@@ -1398,7 +1396,7 @@ function Series({
                     </div>
                   )}
                   {possibleGaps.length > 0 && (
-                    <p>Unverified gaps · {ranges(possibleGaps)}</p>
+                    <p>{t("Unverified gaps")} · {ranges(possibleGaps)}</p>
                   )}
                 </div>
               )}

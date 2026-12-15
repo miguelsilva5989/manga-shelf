@@ -1033,3 +1033,79 @@ test("series dialogs stay centered without moving the shelf in either layout", a
     await page.keyboard.press("Escape");
   }
 });
+
+test("partial releases show unverified gaps and a running check survives closing the series", async ({
+  page,
+}) => {
+  let phase = "partial";
+  let checks = 0;
+  const title = "Demon Slayer: Kimetsu no Yaiba";
+  await page.route("**/api/books", (route) => {
+    const partial = phase !== "complete";
+    const releases = Array.from({ length: 23 }, (_, i) => ({
+      number: i + 1,
+      date: "2021-08-03",
+      isbn: "",
+      url: "https://example.org/",
+    })).filter((v) => !partial || v.number === 1 || v.number >= 7);
+    return route.fulfill({
+      json: [
+        {
+          id: 109,
+          title,
+          edition: "VIZ",
+          volume: "1",
+          language: "en",
+          kind: "Manga",
+          isbn: "",
+          report: {
+            checked: "2026-12-15",
+            source: "VIZ",
+            url: "https://example.org/",
+            partial,
+            releases,
+          },
+        },
+      ],
+    });
+  });
+  await page.route("**/api/books/109/check", (route) => {
+    expect(route.request().headers().prefer).toBe("respond-async");
+    checks++;
+    phase = "checking";
+    return route.fulfill({ status: 202, json: { checking: true } });
+  });
+  await page.route("**/api/books/109/check-status", (route) =>
+    route.fulfill({
+      json:
+        phase === "checking"
+          ? { checking: true, source: "VIZ", checked: 18, total: 23 }
+          : { checking: false },
+    }),
+  );
+  await page.goto("/");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const card = page.locator(".collection-card").filter({ hasText: title });
+  await expect(card).toContainText("Unverified gaps 2–6");
+  await card.locator(".series-toggle").click();
+  const dialog = page.locator(".series-dialog");
+  await expect(dialog.getByText("Unverified gaps · 2–6")).toBeVisible();
+  await expect(dialog.getByLabel("Add volume 2", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(dialog.getByText("Add all previous")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Check releases" }).click();
+  await expect(dialog.getByText(/18 of 23 listings checked/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Organize" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await card.locator(".series-toggle").click();
+  await expect(dialog.getByText(/18 of 23 listings checked/)).toBeVisible();
+  phase = "complete";
+  await expect(
+    dialog.getByLabel("Add volume 2", { exact: true }),
+  ).toBeVisible();
+  await expect(dialog.getByText("Released and missing · 22")).toBeVisible();
+  await expect(card).toContainText("Missing · 2–23");
+  await expect(card).not.toContainText("Unverified gaps");
+  expect(checks).toBe(1);
+});
