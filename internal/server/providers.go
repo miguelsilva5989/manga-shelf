@@ -84,11 +84,9 @@ func (s *shelf) aiProvider(r *http.Request) (provider, error) {
 	return p, nil
 }
 
-func (p provider) payload(data []byte, target string) object {
+func (p provider) payload(data []byte, isbn bool) object {
 	build := visionPayload
-	if target == "collectible" {
-		build = collectiblePayload
-	} else if target == "isbn" {
+	if isbn {
 		build = isbnPayload
 	}
 	body := build(data)

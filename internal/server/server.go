@@ -32,7 +32,6 @@ type shelf struct {
 	assistant       assistant.Provider
 	pairing         phoneAccess
 	checks          releaseJobs
-	pieceChanges    collectibleChanges
 }
 
 // OpenDatabase prepares the schema for the web app and account provisioning.
@@ -42,7 +41,7 @@ func OpenDatabase(dsn string) (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(6)
-	_, err = db.Exec(schema + wishSchema + accountSchema + artworkSchema + marketplaceSchema + notificationSchema + valuationSchema + pinSchema + trackingSchema + inventorySchema + collectibleSchema)
+	_, err = db.Exec(schema + wishSchema + accountSchema + artworkSchema + marketplaceSchema + notificationSchema + valuationSchema + pinSchema + trackingSchema + inventorySchema)
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -135,16 +134,6 @@ func Run(db *sql.DB, views fs.FS) error {
 	}
 	api.HandleFunc("GET /api/tracking", s.tracking)
 	api.HandleFunc("PUT /api/books/{id}/tracking", s.saveTracking)
-	api.HandleFunc("GET /api/collectibles", s.collectibles)
-	api.HandleFunc("GET /api/collectibles/changes", s.pieceChanges.wait)
-	api.HandleFunc("POST /api/collectibles", s.changeCollectible)
-	api.HandleFunc("POST /api/collectibles/batch", s.batchCollectibles)
-	api.HandleFunc("PUT /api/collectibles/{id}", s.changeCollectible)
-	api.HandleFunc("DELETE /api/collectibles/{id}", s.changeCollectible)
-	api.HandleFunc("GET /api/collectibles/{id}/photo", s.collectiblePhoto)
-	api.HandleFunc("GET /api/collectibles/search", searchCollectibles)
-	api.HandleFunc("POST /api/collectibles/research", s.researchCollectible)
-	api.HandleFunc("GET /api/collectibles/art", collectibleArt)
 	api.HandleFunc("GET /api/inventory", s.inventory)
 	api.HandleFunc("PUT /api/inventory", s.inventory)
 	api.HandleFunc("GET /api/pins", s.pins)

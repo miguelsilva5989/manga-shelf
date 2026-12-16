@@ -7,6 +7,14 @@ import (
 	"testing"
 )
 
+func TestUnknownScanTarget(t *testing.T) {
+	w := httptest.NewRecorder()
+	new(shelf).scan(w, httptest.NewRequest(http.MethodPost, "/api/scan?target=unknown", nil))
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "book or ISBN") {
+		t.Fatalf("unexpected scan response %d: %s", w.Code, w.Body)
+	}
+}
+
 func TestVision(t *testing.T) {
 	good := `{"status":"completed","output":[{"type":"reasoning"},{"content":[{"type":"output_text","text":"{\"books\":[{\"title\":\"Test\",\"volume\":\"3\",\"uncertain\":true}]}"}]}]}`
 	books, err := readVision(strings.NewReader(good))

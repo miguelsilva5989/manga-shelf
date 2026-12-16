@@ -43,8 +43,8 @@ func TestProviderSeparation(t *testing.T) {
 		if err != nil || p.key != "test-only" || p.Model != "vendor/vision-v1" {
 			t.Fatal("override rejected")
 		}
-		for _, target := range []string{"", "isbn", "collectible"} {
-			payload := p.payload([]byte("image"), target)
+		for _, isbn := range []bool{false, true} {
+			payload := p.payload([]byte("image"), isbn)
 			if payload["input"] != nil || payload["messages"] == nil || payload["response_format"].(object)["type"] != "json_schema" {
 				t.Fatal("wrong request format")
 			}
